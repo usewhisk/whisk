@@ -20,8 +20,10 @@ locked into a fixed price + merchant address at the payment step.
 - Widget themed to inherit the storefront palette via the
   `[data-whisk]` CSS variables.
 - `onSuccess` flips state to an order confirmation with a tx hash, order
-  ID, and itemized list. In a real app this is where your backend would
-  catch a webhook and finalize the order.
+  ID, and itemized list. This example has no backend, so nothing is
+  verified server-side. A real store should confirm the transfer on-chain
+  from its backend before it finalizes the order; see the checkout flow
+  doc (`apps/docs/src/content/docs/flows/checkout.mdx`).
 - Runs `feeBearer: "sender"` so the customer covers the bridge fees and
   the merchant receives the exact cart total.
 
@@ -35,8 +37,11 @@ locked into a fixed price + merchant address at the payment step.
 ## Run
 
 ```bash
+# from the repo root
 pnpm install
-cp .env.example .env.local  # optional: paste a WalletConnect project ID
+pnpm build  # builds packages/*; the example imports their dist/ output
+# optional: paste a WalletConnect project ID
+cp examples/ecommerce-checkout/.env.example examples/ecommerce-checkout/.env.local
 pnpm --filter @usewhisk/example-ecommerce-checkout dev
 ```
 
