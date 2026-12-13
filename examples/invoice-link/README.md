@@ -35,12 +35,15 @@ The whole integration is a URL. No SDK on the customer's side.
 ## Run
 
 ```bash
+# from the repo root
 pnpm install
-cp .env.example .env.local  # optional: paste a WalletConnect project ID
+pnpm build  # builds packages/*; the example imports their dist/ output
+# optional: paste a WalletConnect project ID
+cp examples/invoice-link/.env.example examples/invoice-link/.env.local
 pnpm --filter @usewhisk/example-invoice-link dev
 ```
 
-Open <http://localhost:3030>. Try one of the demo links on the empty
+Open <http://localhost:3014>. Try one of the demo links on the empty
 state, or go straight to `/create` to compose one.
 `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` is optional — without it
 MetaMask / Rabby / Coinbase Wallet still work, you just won't see the
