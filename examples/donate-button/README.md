@@ -19,7 +19,7 @@ with a locked recipient + soft-prefilled amount per tier.
 - **Cross-ecosystem sources via CCTP** — donors connect with Phantom
   (Solana Devnet) *or* MetaMask / Coinbase / WalletConnect (Arc Testnet,
   Base Sepolia, Ethereum Sepolia). Treasury is EVM-format, so
-  `destinationChain` is pinned to Arc Testnet on the widget.
+  `destinationChain` is pinned to Optimism Sepolia on the widget.
 - `recipient` is pinned to the OpenForest treasury — never editable.
 - Public donor wall, impact stats, and an active-projects grid with
   per-project progress.
@@ -36,12 +36,15 @@ with a locked recipient + soft-prefilled amount per tier.
 ## Run
 
 ```bash
+# from the repo root
 pnpm install
-cp .env.example .env.local  # optional: paste a WalletConnect project ID
+pnpm build  # builds packages/*; the example imports their dist/ output
+# optional: paste a WalletConnect project ID
+cp examples/donate-button/.env.example examples/donate-button/.env.local
 pnpm --filter @usewhisk/example-donate-button dev
 ```
 
-Open <http://localhost:5173>. `VITE_WALLETCONNECT_PROJECT_ID` is
+Open <http://localhost:3011>. `VITE_WALLETCONNECT_PROJECT_ID` is
 optional — without it MetaMask / Rabby / Coinbase Wallet still work, you
 just won't see the WalletConnect QR option.
 
