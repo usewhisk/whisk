@@ -40,10 +40,10 @@ src/app/
 ```bash
 # from the repo root
 pnpm install
-pnpm --filter @usewhisk/core build   # one-time, for the workspace dep
-cp examples/nextjs-basic/.env.example examples/nextjs-basic/.env.local
+pnpm build  # builds packages/*; the playground imports their dist/ output
+cp examples/playground/.env.example examples/playground/.env.local
 # paste a WalletConnect Cloud project ID
-pnpm --filter @usewhisk/example-nextjs-basic dev
+pnpm --filter @usewhisk/playground dev
 ```
 
 Open <http://localhost:3000>.
@@ -72,10 +72,12 @@ Open <http://localhost:3000>.
 
 ## Working on Whisk and the playground simultaneously
 
-`next.config.ts` lists both Whisk packages in `transpilePackages`, so
-the Next compiler reads them straight from source. Edit anything in
-`packages/core/src/` or `packages/react/src/` and the dev server picks
-it up on save — no rebuild step.
+The playground resolves `@usewhisk/core` and `@usewhisk/react` through
+their package `exports`, which point at `dist/`, so it runs the built
+packages, not their source. To see edits in `packages/core/src/` or
+`packages/react/src/` on save, run `pnpm dev` from the repo root in a
+second terminal. It runs `tsup --watch` for every package, so `dist/`
+stays current while you work; reload the playground after a rebuild.
 
 ## Getting testnet USDC
 
