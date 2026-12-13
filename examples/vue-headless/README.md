@@ -10,7 +10,7 @@ framework-agnostic and to show Vue developers a starting shape.
 
 - **`src/composables/useWhiskEngine.ts`** — the Vue equivalent of
   `useWhisk`. Wraps the engine with `ref` reactivity, manages the
-  send state machine, builds the App Kit adapter from
+  send state machine, builds a viem-based `EvmAdapter` from
   `window.ethereum`.
 - **`src/App.vue`** — single-page UI: connect → enter amount +
   recipient → quote → confirm → step rail. Same UX shape as the
@@ -19,21 +19,28 @@ framework-agnostic and to show Vue developers a starting shape.
 ## Running it
 
 ```bash
+# from the repo root
 pnpm install
+pnpm build  # builds packages/*; the example imports their dist/ output
 pnpm --filter @usewhisk/example-vue-headless dev
 ```
 
-Open `http://localhost:3014`. You'll need a browser wallet
+Open `http://localhost:3014`. `invoice-link` uses the same port, so
+run one of the two at a time. You'll need a browser wallet
 (MetaMask, Rabby, etc.) with USDC on Base Sepolia for the default
 flow.
 
 ## Scope
 
-- EVM only. Solana would need
-  `@circle-fin/adapter-solana-kit`-based wiring in
-  `useWhiskEngine`, similar to the React example.
-- Two chains (Base Sepolia → Arc Testnet) wired in the engine.
-  Add to `chains:` in `useWhiskEngine.ts` to widen.
+- EVM only. Solana would need a `SolanaAdapter` (see
+  `packages/core/src/engine/adapter.ts`) wired into
+  `useWhiskEngine`, the way `useSolanaAdapter` does it in
+  `@usewhisk/react`.
+- The UI offers two chains, Base Sepolia and Arc Testnet (default
+  Base Sepolia → Arc Testnet). The engine's `chains:` in
+  `useWhiskEngine.ts` also lists Ethereum Sepolia. To widen, add the
+  chain to `chains:` and `VIEM_CHAINS` there, and to the selects in
+  `App.vue`.
 - No refund flow. `refund` is on the same `engine` object; this
   recipe just doesn't surface it. The same composable pattern
   works for it.
