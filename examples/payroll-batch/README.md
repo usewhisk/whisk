@@ -32,12 +32,15 @@ one-by-one through a single embedded widget.
 ## Run
 
 ```bash
+# from the repo root
 pnpm install
-cp .env.example .env.local  # optional: paste a WalletConnect project ID
+pnpm build  # builds packages/*; the example imports their dist/ output
+# optional: paste a WalletConnect project ID
+cp examples/payroll-batch/.env.example examples/payroll-batch/.env.local
 pnpm --filter @usewhisk/example-payroll-batch dev
 ```
 
-Open <http://localhost:5174>. `VITE_WALLETCONNECT_PROJECT_ID` is
+Open <http://localhost:3013>. `VITE_WALLETCONNECT_PROJECT_ID` is
 optional — without it MetaMask / Rabby / Coinbase Wallet still work, you
 just won't see the WalletConnect QR option.
 
