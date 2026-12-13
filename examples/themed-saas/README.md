@@ -33,12 +33,15 @@ a serious enterprise product.
 ## Run
 
 ```bash
+# from the repo root
 pnpm install
-cp .env.example .env.local  # optional: paste a WalletConnect project ID
+pnpm build  # builds packages/*; the example imports their dist/ output
+# optional: paste a WalletConnect project ID
+cp examples/themed-saas/.env.example examples/themed-saas/.env.local
 pnpm --filter @usewhisk/example-themed-saas dev
 ```
 
-Open <http://localhost:3020>. `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` is
+Open <http://localhost:3012>. `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` is
 optional — without it MetaMask / Rabby / Coinbase Wallet still work, you
 just won't see the WalletConnect QR option.
 
