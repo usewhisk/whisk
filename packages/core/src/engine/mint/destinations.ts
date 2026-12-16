@@ -22,6 +22,7 @@ import {
   RouteUnavailableError,
   WrongChainError,
 } from "../../errors/errors.js";
+import { walletPhrase } from "../../routing/plan.js";
 import type { WhiskAdapter } from "../types.js";
 
 export type Attested = {
@@ -165,7 +166,7 @@ function expect(
 function wrongWallet(destination: CctpChain): RouteUnavailableError {
   return new RouteUnavailableError(
     "destination_adapter_required",
-    `Connect a ${destination.ecosystem} wallet to finish this transfer on ${destination.id}.`,
+    `Connect ${walletPhrase(destination.ecosystem)} to finish this transfer on ${destination.label}.`,
     destination.ecosystem,
   );
 }

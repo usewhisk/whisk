@@ -113,6 +113,33 @@ describe("WhiskSend unmintable recipient", () => {
   });
 });
 
+describe("WhiskSend quoting", () => {
+  it("says it is getting a quote while one is in flight, then offers to send", async () => {
+    const engine = fakeEngine();
+    let finish: (quote: ReturnType<typeof sameChainQuote>) => void = () =>
+      undefined;
+    engine.quote.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    render(
+      <WithWhisk engine={engine}>
+        <WhiskSend defaultRecipient={RECIPIENT} defaultAmount="5" />
+      </WithWhisk>,
+    );
+    const waiting = await screen.findByRole("button", {
+      name: "Getting a quote…",
+    });
+    expect((waiting as HTMLButtonElement).disabled).toBe(true);
+    finish(sameChainQuote("5"));
+    expect(
+      await screen.findByRole("button", { name: "Send USDC" }),
+    ).toBeDefined();
+  });
+});
+
 describe("WhiskSend balance", () => {
   it("says when the transfer went through but the merchant fee was not paid", async () => {
     const engine = fakeEngine();

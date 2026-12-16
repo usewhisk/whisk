@@ -41,11 +41,11 @@ export default function Page() {
       <footer className="pg-footer">
         Powered by{" "}
         <a
-          href="https://docs.arc.network/app-kit"
+          href="https://developers.circle.com/cctp"
           target="_blank"
           rel="noreferrer"
         >
-          Circle App Kit
+          Circle CCTP
         </a>
         {" · "}
         Open source on{" "}
