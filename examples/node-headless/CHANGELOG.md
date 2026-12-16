@@ -1,5 +1,16 @@
 # @usewhisk/example-node-headless
 
+## 0.0.9
+
+### Patch Changes
+
+- Updated dependencies [d52e7eb]
+- Updated dependencies [c929501]
+- Updated dependencies [c929501]
+- Updated dependencies [4d99e33]
+  - @usewhisk/core@0.4.0
+  - @usewhisk/cctp@0.1.4
+
 ## 0.0.8
 
 ### Patch Changes
