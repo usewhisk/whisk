@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -182,6 +183,8 @@ export function WhiskSend({
     null,
   );
   const [quoteError, setQuoteError] = useState<string | null>(null);
+  // The inputs of the quote in flight, so a slow quote reads as waiting.
+  const [quotingKey, setQuotingKey] = useState<string | null>(null);
   // Starknet addresses with no account yet, as asked about and as confirmed.
   const [undeployed, setUndeployed] = useState<string | null>(null);
   const [confirmedUndeployed, setConfirmedUndeployed] = useState<string | null>(
@@ -201,6 +204,41 @@ export function WhiskSend({
     () => ecosystemFor(sourceChain),
     [sourceChain],
   );
+
+  // A wallet the payer has just connected, on another ecosystem than the
+  // source chain's when that one has none, takes the source chain with it.
+  // Only a new connection moves it, so a chain the payer picks stays picked.
+  const connectedEcosystems = useMemo<Record<ChainKind, boolean>>(
+    () => ({
+      evm: evm.isConnected,
+      solana: solana.connected,
+      stellar: !!stellar?.address,
+      starknet: !!starknet?.address,
+    }),
+    [evm.isConnected, solana.connected, stellar?.address, starknet?.address],
+  );
+  const previouslyConnected = useRef(connectedEcosystems);
+  useEffect(() => {
+    const before = previouslyConnected.current;
+    previouslyConnected.current = connectedEcosystems;
+    if (controlledSourceChain !== undefined) return;
+    if (connectedEcosystems[sourceEcosystem]) return;
+    const joined = (Object.keys(connectedEcosystems) as ChainKind[]).find(
+      (ecosystem) => connectedEcosystems[ecosystem] && !before[ecosystem],
+    );
+    if (!joined) return;
+    const network = getChain(sourceChain).network;
+    const next = config.chains.find(
+      (c) => ecosystemFor(c) === joined && getChain(c).network === network,
+    );
+    if (next) setSourceChain(next);
+  }, [
+    connectedEcosystems,
+    controlledSourceChain,
+    sourceEcosystem,
+    sourceChain,
+    config.chains,
+  ]);
 
   const adapter: WhiskAdapter | null =
     sourceEcosystem === "solana"
@@ -337,6 +375,7 @@ export function WhiskSend({
     amount,
   ].join("|");
   const quote = quoted?.key === quoteKey ? quoted.quote : null;
+  const quoting = !quote && quotingKey === quoteKey;
 
   useEffect(() => {
     setFeeRise(null);
@@ -347,6 +386,7 @@ export function WhiskSend({
     setQuoteError(null);
     if (!resolved || !amount.trim() || !adapter) return;
     let cancelled = false;
+    setQuotingKey(quoteKey);
     (async () => {
       try {
         const q = await engine.quote({
@@ -376,6 +416,8 @@ export function WhiskSend({
             err instanceof Error ? err.message : "Could not build a quote.",
           );
         }
+      } finally {
+        if (!cancelled) setQuotingKey(null);
       }
     })();
     return () => {
@@ -630,11 +672,13 @@ export function WhiskSend({
           ? "Connect wallet"
           : submitting
             ? "Sending…"
-            : feeRise
-              ? "Confirm new fees"
-              : tab === "bridge"
-                ? "Bridge USDC"
-                : "Send USDC"}
+            : quoting
+              ? "Getting a quote…"
+              : feeRise
+                ? "Confirm new fees"
+                : tab === "bridge"
+                  ? "Bridge USDC"
+                  : "Send USDC"}
       </Button>
 
       <ConnectModal open={showConnect} onOpenChange={setShowConnect} />
