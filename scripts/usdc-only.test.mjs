@@ -62,6 +62,35 @@ test("the docs site's pages and metadata make no swap or App Kit claim", () => {
   );
 });
 
+test("the examples' pages make no swap or App Kit claim", () => {
+  const paths = readdirSync(join(root, "examples")).flatMap((name) => {
+    const src = join("examples", name, "src");
+    try {
+      return files(src, /\.(tsx|ts|vue|html)$/);
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "ENOENT"
+      ) {
+        return [];
+      }
+      throw error;
+    }
+  });
+  assert.ok(paths.length > 0);
+  assert.deepEqual(
+    offending(paths, [
+      /SwapTab/,
+      /useWhiskSwap/,
+      /kitKey/i,
+      /kit\s+key/i,
+      /App\s+Kit/,
+    ]),
+    [],
+  );
+});
+
 test("no doc links to a swap hook", () => {
   assert.deepEqual(
     offending(files("apps/docs/src/content", /\.mdx$/), [
