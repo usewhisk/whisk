@@ -104,23 +104,32 @@ describe("registry shape", () => {
     expect(ArcTestnet.cctpDomain).toBe(26);
   });
 
-  it("offers no Forwarding to Stellar, Starknet and six EVM chains", () => {
-    const noForwarding = ALL.filter(
-      (c) => c.network === "mainnet" && !c.capabilities.forwardingDestination,
-    ).map((c) => c.id);
-    expect(noForwarding.sort()).toEqual(
-      [
-        "Cronos",
-        "Injective",
-        "Morph",
-        "Pharos",
-        "Plasma",
-        "Starknet",
-        "Stellar",
-        "X_Layer",
-      ].sort(),
-    );
-  });
+  it.each(["mainnet", "testnet"] as const)(
+    "offers no Forwarding on %s to Stellar, Starknet, Injective, Morph and Pharos",
+    (network) => {
+      const noForwarding = ALL.filter(
+        (c) => c.network === network && !c.capabilities.forwardingDestination,
+      ).map((c) => c.cctpDomain);
+      expect([...new Set(noForwarding)].sort((a, b) => a - b)).toEqual([
+        25, 27, 29, 30, 31,
+      ]);
+    },
+  );
+
+  it.each([
+    ["Cronos", true],
+    ["Plasma", true],
+    ["Plasma_Testnet", true],
+    ["Cronos_Testnet", false],
+    ["X_Layer", false],
+    ["X_Layer_Testnet", false],
+  ] as const)(
+    "takes upfront fees from %s: %s, as Circle lists TokenMessengerWithFees",
+    (id, upfront) => {
+      const chain = ALL.find((c) => c.id === id);
+      expect(chain?.capabilities.upfrontFeeSource).toBe(upfront);
+    },
+  );
 
   it("gives every chain an https RPC and explorer", () => {
     for (const c of ALL) {
