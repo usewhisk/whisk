@@ -1,5 +1,18 @@
 # @usewhisk/core
 
+## 0.4.0
+
+### Minor Changes
+
+- d52e7eb: Stellar and Starknet bridges into an EVM chain that Circle forwards to no longer ask for an EVM wallet. The burn carries Circle's forward hook, `maxFee` covers the forward fee, and Circle mints on the destination. A forward Circle reports as failed returns a failure with the recovery snapshot, so the mint can still be finished by hand. With `useForwarder: false` the EVM wallet signs the mint as before.
+
+### Patch Changes
+
+- c929501: A quote into an EVM chain now refuses the zero address and the destination's own USDC contract with `InvalidAddressError`, before anything is signed. Both are valid addresses, but USDC burned to them is never minted. The error messages say why: "The zero address cannot receive USDC." and "This is the USDC contract on <chain>, not a wallet. USDC sent here is lost."
+- 4d99e33: "Connect an EVM wallet" now reads with the right article, and the mint path's wrong-wallet message names the chain by its label and the wallet by its proper name instead of "a evm wallet ... on Arc_Testnet".
+- Updated dependencies [c929501]
+  - @usewhisk/cctp@0.1.4
+
 ## 0.3.2
 
 ### Patch Changes
