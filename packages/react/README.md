@@ -252,9 +252,10 @@ const config = createWhiskConfig({
 `solana()`, `stellar()` and `starknet()` default to their test networks.
 For mainnet pass `solana({ network: "mainnet-beta" })`,
 `stellar({ network: "public" })` or `starknet({ network: "mainnet" })`.
-A bridge that Circle does not forward (anything into Solana, Stellar or
-Starknet, for example) needs a wallet connected on the destination too;
-the widget tells the payer to connect it.
+A bridge that Circle does not forward (anything into Stellar or Starknet,
+for example) needs a wallet connected on the destination too; the widget
+tells the payer to connect it. Circle forwards into EVM chains and Solana,
+creating the recipient's Solana USDC account when it is missing.
 
 **On Vite with Solana:** `@solana/web3.js` needs Node's `Buffer`
 global, which Vite doesn't shim. Add a one-line polyfill at the top

@@ -113,8 +113,8 @@ export async function computeBridgeFees(
  * Upfront needs a source with `TokenMessengerWithFees`, a sender who pays
  * the fees, and a fee to pay: a Fast transfer or one Circle forwards.
  * `depositForBurnWithFees` takes no `maxFee`, so a Standard burn that owes an
- * on-chain minimum stays on `maxFee`, and Stellar's custom hook data has no
- * upfront form.
+ * on-chain minimum stays on `maxFee`. Stellar's custom hook data has no
+ * upfront form, and Circle's signed quote leaves out the Solana account rent.
  */
 function chooseFeeMode(
   input: BuildBridgeQuoteInput,
@@ -127,6 +127,7 @@ function chooseFeeMode(
     source.ecosystem === "evm" &&
     source.capabilities.upfrontFeeSource &&
     destination.ecosystem !== "stellar" &&
+    !(useForwarder && destination.ecosystem === "solana") &&
     (plan.speed === "fast" || (useForwarder && burnFee === 0n));
   return eligible ? "upfront" : "maxFee";
 }
@@ -144,6 +145,7 @@ export async function fetchFeeTier(
       input.destination.cctpDomain,
       {
         includeForwarderFee: input.useForwarder,
+        includeRecipientSetup: input.destination.ecosystem === "solana",
         ...(input.fetch && { fetch: input.fetch }),
       },
     ),

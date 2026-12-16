@@ -14,6 +14,7 @@ import {
   Solana,
   Starknet,
   Stellar,
+  buildSolanaForwarderHookData,
   buildStellarForwarderHookData,
   canonicalToStellarSubunits,
   contractStrkeyToBytes32Hex,
@@ -111,6 +112,28 @@ function solanaAta(owner: string): `0x${string}` {
     new PublicKey(owner),
   );
   return `0x${Buffer.from(ata.toBytes()).toString("hex")}`;
+}
+
+function solanaForwardHook(owner: string): `0x${string}` {
+  return buildSolanaForwarderHookData(new PublicKey(owner).toBytes());
+}
+
+const SOLANA_FORWARD_TX = "5".repeat(88);
+
+function forwardedTo(source: number, destination: number): IrisMessage {
+  return {
+    ...attested(source, destination),
+    forwardState: "COMPLETE",
+    forwardTxHash: SOLANA_FORWARD_TX,
+  };
+}
+
+function askedForAccountSetup(): boolean {
+  return iris.requests.some(
+    (r) =>
+      r.url.pathname.startsWith("/v2/burn/USDC/fees/") &&
+      r.url.searchParams.get("includeRecipientSetup") === "true",
+  );
 }
 
 const STELLAR_FORWARDER = contractStrkeyToBytes32Hex(Stellar.cctpForwarder);
@@ -224,7 +247,59 @@ describe("EVM source", () => {
     expect(wallet.batches).toEqual([]);
   });
 
-  it("EVM to Solana: mints into the recipient's USDC account", async () => {
+  it("EVM to Solana: Circle forwards and creates the USDC account, with only the EVM wallet", async () => {
+    const wallet = baseWallet();
+    const owner = createFakeSolanaWallet(Solana).address;
+    const { quote, result } = await send({
+      source: "Base",
+      destination: "Solana",
+      recipient: owner,
+      sourceAdapter: wallet.adapter,
+      message: forwardedTo(Base.cctpDomain, Solana.cctpDomain),
+    });
+    expect(result).toMatchObject({
+      kind: "success",
+      finalTxHash: SOLANA_FORWARD_TX,
+    });
+    expect(quote.feeMode).toBe("maxFee");
+    expect(quote.subunits.forwarderFee).toBeGreaterThan(0n);
+    expect(askedForAccountSetup()).toBe(true);
+    expect(wallet.feeBurns).toEqual([]);
+    expectBurn(wallet.burns, {
+      amount: quote.subunits.burnAmount,
+      destinationDomain: Solana.cctpDomain,
+      mintRecipient: solanaAta(owner),
+      destinationCaller: ZERO32,
+      maxFee: quote.subunits.maxFee,
+      hookData: solanaForwardHook(owner),
+    });
+  });
+
+  it("EVM to Solana: a failed forward keeps the burn for recovery", async () => {
+    const wallet = baseWallet();
+    const owner = createFakeSolanaWallet(Solana).address;
+    const { result } = await send({
+      source: "Base",
+      destination: "Solana",
+      recipient: owner,
+      sourceAdapter: wallet.adapter,
+      message: {
+        ...attested(Base.cctpDomain, Solana.cctpDomain),
+        forwardState: "FAILED",
+      },
+    });
+    expect(result.kind).toBe("failure");
+    if (result.kind !== "failure") return;
+    expect(result.raw).toMatchObject({
+      sourceDomain: Base.cctpDomain,
+      destinationDomain: Solana.cctpDomain,
+      burnTxHash: expect.any(String),
+      message: expect.any(String),
+      attestation: expect.any(String),
+    });
+  });
+
+  it("EVM to Solana: mints with the Solana wallet when forwarding is off", async () => {
     const wallet = baseWallet();
     const solana = createFakeSolanaWallet(Solana);
     const route: Route = {
@@ -234,6 +309,7 @@ describe("EVM source", () => {
       sourceAdapter: wallet.adapter,
       destinationAdapter: solana.adapter,
       message: attested(Base.cctpDomain, Solana.cctpDomain),
+      useForwarder: false,
     };
     const { result } = await send(route);
     expect(result.kind).toBe("success");
@@ -478,7 +554,32 @@ describe("Stellar source", () => {
     expect(again.burns).toEqual([]);
   });
 
-  it("Stellar to Solana: mints into the recipient's USDC account", async () => {
+  it("Stellar to Solana: Circle forwards and creates the USDC account, with only the Stellar wallet", async () => {
+    const stellar = createFakeStellarWallet(Stellar);
+    const owner = createFakeSolanaWallet(Solana).address;
+    const { quote, result } = await send({
+      source: "Stellar",
+      destination: "Solana",
+      recipient: owner,
+      sourceAdapter: stellar.adapter,
+      message: forwardedTo(Stellar.cctpDomain, Solana.cctpDomain),
+    });
+    expect(result).toMatchObject({
+      kind: "success",
+      finalTxHash: SOLANA_FORWARD_TX,
+    });
+    expect(quote.subunits.forwarderFee).toBeGreaterThan(0n);
+    expect(askedForAccountSetup()).toBe(true);
+    expectBurn(stellar.burns, {
+      destinationDomain: Solana.cctpDomain,
+      mintRecipient: solanaAta(owner),
+      destinationCaller: ZERO32,
+      maxFee: canonicalToStellarSubunits(quote.subunits.maxFee),
+      hookData: solanaForwardHook(owner),
+    });
+  });
+
+  it("Stellar to Solana: mints with the Solana wallet when forwarding is off", async () => {
     const stellar = createFakeStellarWallet(Stellar);
     const solana = createFakeSolanaWallet(Solana);
     const route: Route = {
@@ -488,6 +589,7 @@ describe("Stellar source", () => {
       sourceAdapter: stellar.adapter,
       destinationAdapter: solana.adapter,
       message: attested(Stellar.cctpDomain, Solana.cctpDomain),
+      useForwarder: false,
     };
     const { quote, result } = await send(route);
     expect(result.kind).toBe("success");
@@ -621,7 +723,32 @@ describe("Starknet source", () => {
     expect(again.burns).toEqual([]);
   });
 
-  it("Starknet to Solana: mints into the recipient's USDC account", async () => {
+  it("Starknet to Solana: Circle forwards and creates the USDC account, with only the Starknet wallet", async () => {
+    const starknet = createFakeStarknetWallet(Starknet);
+    const owner = createFakeSolanaWallet(Solana).address;
+    const { quote, result } = await send({
+      source: "Starknet",
+      destination: "Solana",
+      recipient: owner,
+      sourceAdapter: starknet.adapter,
+      message: forwardedTo(Starknet.cctpDomain, Solana.cctpDomain),
+    });
+    expect(result).toMatchObject({
+      kind: "success",
+      finalTxHash: SOLANA_FORWARD_TX,
+    });
+    expect(quote.subunits.forwarderFee).toBeGreaterThan(0n);
+    expect(askedForAccountSetup()).toBe(true);
+    expectBurn(starknet.burns, {
+      destinationDomain: Solana.cctpDomain,
+      mintRecipient: solanaAta(owner),
+      destinationCaller: ZERO32,
+      maxFee: quote.subunits.maxFee,
+      hookData: solanaForwardHook(owner),
+    });
+  });
+
+  it("Starknet to Solana: mints with the Solana wallet when forwarding is off", async () => {
     const starknet = createFakeStarknetWallet(Starknet);
     const solana = createFakeSolanaWallet(Solana);
     const route: Route = {
@@ -631,6 +758,7 @@ describe("Starknet source", () => {
       sourceAdapter: starknet.adapter,
       destinationAdapter: solana.adapter,
       message: attested(Starknet.cctpDomain, Solana.cctpDomain),
+      useForwarder: false,
     };
     const { quote, result } = await send(route);
     expect(result.kind).toBe("success");
@@ -680,7 +808,7 @@ describe("Starknet source", () => {
   });
 });
 
-describe("into Solana, the recipient is checked before the burn", () => {
+describe("into Solana without forwarding, the recipient is checked before the burn", () => {
   // receive_message cannot create the USDC account, so a burn to a recipient
   // without one would sit unminted.
   const sources = [
@@ -728,6 +856,7 @@ describe("into Solana, the recipient is checked before the burn", () => {
         sourceAdapter: sender.adapter,
         destinationAdapter: solana.adapter,
         message: attested(domain, Solana.cctpDomain),
+        useForwarder: false,
       });
       expect(result.kind).toBe("failure");
       expect(result.kind === "failure" && result.error).toMatchObject({
@@ -754,6 +883,7 @@ describe("into Solana, the recipient is checked before the burn", () => {
           getCluster: async () => "devnet",
         },
         message: attested(domain, Solana.cctpDomain),
+        useForwarder: false,
       });
       expect(result.kind).toBe("failure");
       expect(sender.burned()).toEqual([]);

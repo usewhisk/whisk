@@ -1,12 +1,14 @@
 /**
- * EVM to Solana bridge. Circle does not forward to Solana, so the Solana
- * wallet signs `receive_message` once Iris attests. The recipient's USDC
- * account must already exist.
+ * EVM to Solana bridge. Forwarded, Circle creates the recipient's USDC
+ * account if needed and mints. Otherwise the Solana wallet signs
+ * `receive_message` once Iris attests, and the account must already exist.
  */
 import { attestationPolling } from "./polling.js";
+import { awaitSolanaForward, isForwardSettled } from "./solanaForward.js";
 import { solanaRecipientProblem } from "./solanaRecipient.js";
 import { evmBurnCalls, type UpfrontFee } from "./upfront.js";
 import {
+  buildSolanaForwarderHookData,
   buildSolanaReceiveIntent,
   parseTokenMessengerFeeRecipient,
   pollMessages,
@@ -45,15 +47,15 @@ export type ExecuteEvmToSolanaInput = {
   burnFee: bigint;
   forwarderFee: bigint;
   tier: BurnFeeTier;
-  /** Circle does not forward to Solana. */
-  useForwarder?: false;
+  /** Circle mints and creates the recipient's USDC account. */
+  useForwarder?: boolean;
   /** The merchant fee, sent with the burn or once it has landed. */
   customFee?: FeeCharge;
   sourceAdapter: EvmAdapter;
   /** Set when the fees are paid upfront from Circle's signed quote. */
   upfront?: UpfrontFee;
-  /** Signs `receive_message` on Solana. */
-  destinationAdapter: SolanaAdapter;
+  /** Signs `receive_message` on Solana. Not needed when forwarded. */
+  destinationAdapter?: SolanaAdapter;
   pollIntervalMs?: number;
   pollTimeoutMs?: number;
   fetch?: typeof fetch;
@@ -65,12 +67,13 @@ export async function executeEvmToSolana(
   input: ExecuteEvmToSolanaInput,
   listeners?: SendListeners,
 ): Promise<SendResult> {
-  if (!input.destinationAdapter) {
+  const forwarded = input.useForwarder === true;
+  if (!forwarded && !input.destinationAdapter) {
     throw new ConfigError(
       "executeEvmToSolana: destinationAdapter is required for EVM → Solana bridges.",
     );
   }
-  if (input.destinationAdapter.kind !== "solana") {
+  if (input.destinationAdapter && input.destinationAdapter.kind !== "solana") {
     throw new ConfigError(
       "executeEvmToSolana: destinationAdapter must be a SolanaAdapter.",
     );
@@ -117,8 +120,12 @@ export async function executeEvmToSolana(
         amount: input.burnAmount,
         mintRecipient: recipientUsdcAta.toBase58(),
         fee: { tier: input.tier, maxFee: input.maxFee },
-        // Solana has no Forwarding Service, so the burn never carries its hook.
         withForwarder: false,
+        ...(forwarded && {
+          customHookData: buildSolanaForwarderHookData(
+            recipientWallet.toBytes(),
+          ),
+        }),
       },
       input.upfront,
       input.sourceAdapter.address,
@@ -133,13 +140,15 @@ export async function executeEvmToSolana(
     );
   }
 
-  const problem = await solanaRecipientProblem(
-    input.destination,
-    input.destinationAdapter,
-    recipientUsdcAta,
-  );
-  if (problem) {
-    return fail(steps, "approve", problem, problem.message, snapshot);
+  if (input.destinationAdapter) {
+    const problem = await solanaRecipientProblem(
+      input.destination,
+      input.destinationAdapter,
+      recipientUsdcAta,
+    );
+    if (problem) {
+      return fail(steps, "approve", problem, problem.message, snapshot);
+    }
   }
 
   try {
@@ -269,6 +278,7 @@ export async function executeEvmToSolana(
         network: input.network,
         ...(input.fetch && { fetch: input.fetch }),
         ...attestationPolling(input),
+        ...(forwarded && { isDone: isForwardSettled }),
       },
     );
   } catch (cause) {
@@ -312,6 +322,19 @@ export async function executeEvmToSolana(
   listeners?.onStep?.(steps[2]);
 
   const destAdapter = input.destinationAdapter;
+  if (forwarded || !destAdapter) {
+    const outcome = awaitSolanaForward(message, steps, snapshot, listeners);
+    return outcome.kind === "success"
+      ? outcome
+      : fail(
+          steps,
+          "mint",
+          outcome.cause,
+          outcome.message,
+          snapshot,
+          outcome.category,
+        );
+  }
 
   try {
     const cluster = await destAdapter.getCluster();

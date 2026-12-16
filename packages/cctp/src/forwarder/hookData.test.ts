@@ -4,6 +4,7 @@ import {
   CCTP_FORWARD_HOOK_DATA,
   CCTP_FORWARD_HOOK_DATA_LENGTH,
   buildForwarderHookData,
+  buildSolanaForwarderHookData,
   isForwarderHookData,
 } from "./index.js";
 
@@ -50,5 +51,21 @@ describe("forwarder hookData", () => {
       "0x0000000000000000000000000000000000000000000000000000000000000000",
     );
     expect(ANY_DESTINATION_CALLER).toHaveLength(66);
+  });
+
+  it("asks Circle to create a Solana recipient's USDC account", () => {
+    const owner = new Uint8Array(32).map((_, i) => i + 1);
+    const hex = buildSolanaForwarderHookData(owner);
+    const ownerHex = Buffer.from(owner).toString("hex");
+    expect(hex).toBe(
+      `${CCTP_FORWARD_HOOK_DATA.slice(0, 58)}00000021` + `01${ownerHex}`,
+    );
+    expect(hex).toHaveLength(2 + 65 * 2);
+    expect(isForwarderHookData(hex)).toBe(false);
+  });
+
+  it("refuses an owner that is not a 32-byte key", () => {
+    expect(() => buildSolanaForwarderHookData(new Uint8Array(31))).toThrow();
+    expect(() => buildSolanaForwarderHookData(new Uint8Array(32))).toThrow();
   });
 });
