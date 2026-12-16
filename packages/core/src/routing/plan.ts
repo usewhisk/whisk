@@ -75,7 +75,7 @@ export function planRoute(input: PlanRouteInput): RoutePlan {
     if (!input.connected.includes(source.ecosystem)) {
       throw new RouteUnavailableError(
         "source_adapter_required",
-        `Connect a ${walletName(source.ecosystem)} wallet to send from ${source.label}.`,
+        `Connect ${walletPhrase(source.ecosystem)} to send from ${source.label}.`,
         source.ecosystem,
       );
     }
@@ -83,7 +83,7 @@ export function planRoute(input: PlanRouteInput): RoutePlan {
     if (missing) {
       throw new RouteUnavailableError(
         "destination_adapter_required",
-        `Connect a ${walletName(missing)} wallet to finish the transfer on ${destination.label}.`,
+        `Connect ${walletPhrase(missing)} to finish the transfer on ${destination.label}.`,
         missing,
       );
     }
@@ -108,6 +108,13 @@ export function connectedEcosystems(
     if (adapter && !out.includes(adapter.kind)) out.push(adapter.kind);
   }
   return out;
+}
+
+/** "an EVM wallet", "a Solana wallet": the article follows the sound, not the letter. */
+export function walletPhrase(ecosystem: Ecosystem): string {
+  return ecosystem === "evm"
+    ? "an EVM wallet"
+    : `a ${walletName(ecosystem)} wallet`;
 }
 
 function walletName(ecosystem: Ecosystem): string {

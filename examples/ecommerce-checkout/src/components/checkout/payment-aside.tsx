@@ -38,7 +38,7 @@ export function PaymentAside({ totalStr, onPaid }: PaymentAsideProps) {
       </div>
 
       <p className="mt-4 text-center text-[11px] uppercase tracking-[0.16em] text-charcoal-muted">
-        Powered by Whisk · Built on Circle App Kit
+        Powered by Whisk · Built on Circle CCTP
       </p>
     </aside>
   );
