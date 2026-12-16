@@ -104,9 +104,9 @@ UI on top of this exact shape.
 
 ## Cross-ecosystem: the destination adapter
 
-Bridges to non-EVM destinations (Solana, Stellar, Starknet) need a
-`destinationAdapter` to sign the mint on the target chain, because
-Circle's Iris auto-forwarder only relays to EVM.
+Bridges into Stellar and Starknet need a `destinationAdapter` to sign
+the mint on the target chain, because Circle's forwarder does not relay
+there.
 
 ```ts
 await engine.send({
@@ -120,10 +120,13 @@ await engine.send({
 });
 ```
 
-Into an EVM chain Circle forwards, the Iris Forwarder auto-mints from
-every source (EVM, Solana, Stellar and Starknet) and `destinationAdapter`
-is unused. Whisk selects the right code path
-per route.
+Into an EVM chain Circle forwards, and into Solana, the forwarder mints
+from every source (EVM, Solana, Stellar and Starknet) and
+`destinationAdapter` is unused. Into Solana it also creates the
+recipient's USDC account when it is missing, and the quote includes that
+rent. With `useForwarder: false`, or if Circle reports a failed forward,
+a Solana wallet signs the mint. Whisk selects the right code path per
+route.
 
 ## Related
 

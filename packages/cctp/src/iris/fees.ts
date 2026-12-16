@@ -1,7 +1,7 @@
 /**
  * Iris burn fees endpoint.
  *
- * GET /v2/burn/USDC/fees/{src}/{dst}?forward=true
+ * GET /v2/burn/USDC/fees/{src}/{dst}?forward=true[&includeRecipientSetup=true]
  *
  * Returns one row per finality threshold (1000 = Fast, 2000 = Standard).
  * Each row has the protocol fee in basis points and, with ?forward=true,
@@ -27,6 +27,11 @@ import {
 export type GetBurnFeesOptions = FetchJsonOptions & {
   /** Default `true`. Set to `false` if you only need protocol fees. */
   includeForwarderFee?: boolean;
+  /**
+   * Adds the rent for the recipient's token account to the forwarding fee.
+   * Needed when the burn asks Circle to create that account (Solana).
+   */
+  includeRecipientSetup?: boolean;
 };
 
 /**
@@ -39,12 +44,19 @@ export async function getBurnFees(
   destinationDomain: CctpDomain,
   options: GetBurnFeesOptions = {},
 ): Promise<BurnFeeTier[]> {
-  const { includeForwarderFee = true, ...fetchOpts } = options;
+  const {
+    includeForwarderFee = true,
+    includeRecipientSetup = false,
+    ...fetchOpts
+  } = options;
   const base = irisBaseUrl(network);
   const url = new URL(
     `${base}/v2/burn/USDC/fees/${sourceDomain}/${destinationDomain}`,
   );
   if (includeForwarderFee) url.searchParams.set("forward", "true");
+  if (includeForwarderFee && includeRecipientSetup) {
+    url.searchParams.set("includeRecipientSetup", "true");
+  }
 
   const raw = await fetchIrisJson<unknown>(url.toString(), fetchOpts);
   if (!Array.isArray(raw)) {

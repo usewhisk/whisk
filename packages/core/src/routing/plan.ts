@@ -55,7 +55,7 @@ export function planRoute(input: PlanRouteInput): RoutePlan {
 
   const forwarded =
     input.useForwarder &&
-    destination.ecosystem === "evm" &&
+    (destination.ecosystem === "evm" || destination.ecosystem === "solana") &&
     destination.capabilities.forwardingDestination;
   const mint: RouteMint = forwarded
     ? { kind: "forwarder" }

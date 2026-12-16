@@ -893,15 +893,15 @@ export function createWhisk(config: WhiskConfig): WhiskEngine {
           input.adapter,
           starknetSource,
         );
-        if (!input.destinationAdapter) {
+        if (!forwarded && !input.destinationAdapter) {
           throw new ConfigError(
             "Starknet → Solana bridge requires a destinationAdapter (Solana wallet).",
           );
         }
-        const destAdapter = expectSolanaAdapter(
-          input.destinationAdapter,
-          solDestination,
-        );
+        const destAdapter =
+          !forwarded && input.destinationAdapter
+            ? expectSolanaAdapter(input.destinationAdapter, solDestination)
+            : undefined;
         return executeStarknetToSolana(
           {
             network,
@@ -915,7 +915,8 @@ export function createWhisk(config: WhiskConfig): WhiskEngine {
             forwarderFee: bridge.forwarderFee,
             tier: bridge.tier,
             sourceAdapter: starknetAdapter,
-            destinationAdapter: destAdapter,
+            useForwarder: forwarded,
+            ...(destAdapter && { destinationAdapter: destAdapter }),
           },
           listeners,
         );
@@ -1042,15 +1043,15 @@ export function createWhisk(config: WhiskConfig): WhiskEngine {
           input.adapter,
           stellarSource,
         );
-        if (!input.destinationAdapter) {
+        if (!forwarded && !input.destinationAdapter) {
           throw new ConfigError(
             "Stellar → Solana bridge requires a destinationAdapter (the Solana wallet that signs receive_message).",
           );
         }
-        const destAdapter = expectSolanaAdapter(
-          input.destinationAdapter,
-          solDestination,
-        );
+        const destAdapter =
+          !forwarded && input.destinationAdapter
+            ? expectSolanaAdapter(input.destinationAdapter, solDestination)
+            : undefined;
         return executeStellarToSolana(
           {
             network,
@@ -1064,7 +1065,8 @@ export function createWhisk(config: WhiskConfig): WhiskEngine {
             forwarderFee: bridge.forwarderFee,
             tier: bridge.tier,
             sourceAdapter: stellarAdapter,
-            destinationAdapter: destAdapter,
+            useForwarder: forwarded,
+            ...(destAdapter && { destinationAdapter: destAdapter }),
           },
           listeners,
         );
@@ -1074,15 +1076,15 @@ export function createWhisk(config: WhiskConfig): WhiskEngine {
         const evmSource = source as EvmChain;
         const solDestination = destination as SolanaChain;
         const evmAdapter = expectEvmAdapter(input.adapter, evmSource);
-        if (!input.destinationAdapter) {
+        if (!forwarded && !input.destinationAdapter) {
           throw new ConfigError(
             "EVM → Solana bridge requires a destinationAdapter (the Solana wallet that signs receive_message).",
           );
         }
-        const destAdapter = expectSolanaAdapter(
-          input.destinationAdapter,
-          solDestination,
-        );
+        const destAdapter =
+          !forwarded && input.destinationAdapter
+            ? expectSolanaAdapter(input.destinationAdapter, solDestination)
+            : undefined;
         return executeEvmToSolana(
           {
             ...(bridge.upfront && { upfront: bridge.upfront }),
@@ -1097,7 +1099,8 @@ export function createWhisk(config: WhiskConfig): WhiskEngine {
             forwarderFee: bridge.forwarderFee,
             tier: bridge.tier,
             sourceAdapter: evmAdapter,
-            destinationAdapter: destAdapter,
+            useForwarder: forwarded,
+            ...(destAdapter && { destinationAdapter: destAdapter }),
             ...(customFee && { customFee }),
           },
           listeners,

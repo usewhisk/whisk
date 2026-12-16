@@ -24,7 +24,7 @@ const PAYLOAD_LENGTH = 0;
 
 /**
  * Encodes the same bytes as `CCTP_FORWARD_HOOK_DATA` field by field. Stellar
- * destinations need a payload and use `buildStellarForwarderHookData`.
+ * and Solana destinations need a payload and have their own builders.
  */
 export function buildForwarderHookData(): `0x${string}` {
   const buf = new Uint8Array(CCTP_FORWARD_HOOK_DATA_LENGTH);
@@ -33,6 +33,36 @@ export function buildForwarderHookData(): `0x${string}` {
   const view = new DataView(buf.buffer);
   view.setUint32(24, VERSION, false);
   view.setUint32(28, PAYLOAD_LENGTH, false);
+  return bytesToHex(buf);
+}
+
+const SOLANA_OWNER_LENGTH = 32;
+const SOLANA_PAYLOAD_LENGTH = 1 + SOLANA_OWNER_LENGTH;
+
+/**
+ * Forwarding into Solana. The payload is a `createAta` flag of 1 and the
+ * recipient's wallet key: Circle's relayer creates the wallet's USDC account
+ * if it is missing, then mints to it. The burn's `mintRecipient` must be that
+ * same account, derived from the same wallet.
+ */
+export function buildSolanaForwarderHookData(owner: Uint8Array): `0x${string}` {
+  if (owner.length !== SOLANA_OWNER_LENGTH) {
+    throw new Error(
+      `Solana forwarding needs a ${SOLANA_OWNER_LENGTH}-byte wallet key, got ${owner.length} bytes.`,
+    );
+  }
+  if (owner.every((byte) => byte === 0)) {
+    throw new Error("Solana forwarding refuses the all-zero wallet key.");
+  }
+  const buf = new Uint8Array(
+    CCTP_FORWARD_HOOK_DATA_LENGTH + SOLANA_PAYLOAD_LENGTH,
+  );
+  buf.set(new TextEncoder().encode(MAGIC_PREFIX), 0);
+  const view = new DataView(buf.buffer);
+  view.setUint32(24, VERSION, false);
+  view.setUint32(28, SOLANA_PAYLOAD_LENGTH, false);
+  buf[CCTP_FORWARD_HOOK_DATA_LENGTH] = 1;
+  buf.set(owner, CCTP_FORWARD_HOOK_DATA_LENGTH + 1);
   return bytesToHex(buf);
 }
 

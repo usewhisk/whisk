@@ -1,12 +1,15 @@
 /**
- * Starknet to Solana bridge. The burn names the recipient's USDC account,
- * and the Solana wallet signs `receive_message` once Iris attests.
+ * Starknet to Solana bridge. The burn names the recipient's USDC account.
+ * Forwarded, Circle creates that account if needed and mints; otherwise the
+ * Solana wallet signs `receive_message` once Iris attests.
  */
 import { attestationPolling } from "./polling.js";
+import { awaitSolanaForward, isForwardSettled } from "./solanaForward.js";
 import { solanaRecipientProblem } from "./solanaRecipient.js";
 import { PublicKey } from "@solana/web3.js";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import {
+  buildSolanaForwarderHookData,
   buildSolanaReceiveIntent,
   buildStarknetApproveCall,
   buildStarknetBurnIntent,
@@ -47,7 +50,10 @@ export type ExecuteStarknetToSolanaInput = {
   tier: BurnFeeTier;
   forwarderLevel?: keyof ForwarderFeeTier;
   sourceAdapter: StarknetAdapter;
-  destinationAdapter: SolanaAdapter;
+  /** Circle mints and creates the recipient's USDC account. */
+  useForwarder?: boolean;
+  /** Signs `receive_message` on Solana. Not needed when forwarded. */
+  destinationAdapter?: SolanaAdapter;
   pollIntervalMs?: number;
   pollTimeoutMs?: number;
   fetch?: typeof fetch;
@@ -59,7 +65,11 @@ export async function executeStarknetToSolana(
   input: ExecuteStarknetToSolanaInput,
   listeners?: SendListeners,
 ): Promise<SendResult> {
-  if (!input.destinationAdapter || input.destinationAdapter.kind !== "solana") {
+  const forwarded = input.useForwarder === true;
+  if (
+    (!forwarded && !input.destinationAdapter) ||
+    (input.destinationAdapter && input.destinationAdapter.kind !== "solana")
+  ) {
     throw new ConfigError(
       "executeStarknetToSolana: destinationAdapter must be a SolanaAdapter.",
     );
@@ -118,6 +128,13 @@ export async function executeStarknetToSolana(
       maxFee: input.maxFee,
       mintRecipient: mintRecipientU256,
       destinationCaller: 0n,
+      ...(forwarded && {
+        hookData: hexToBytes(
+          buildSolanaForwarderHookData(
+            new PublicKey(input.recipientAddress).toBytes(),
+          ),
+        ),
+      }),
     });
   } catch (cause) {
     return fail(
@@ -129,13 +146,15 @@ export async function executeStarknetToSolana(
     );
   }
 
-  const problem = await solanaRecipientProblem(
-    input.destination,
-    input.destinationAdapter,
-    recipientUsdcAta,
-  );
-  if (problem) {
-    return fail(steps, "burn", problem, problem.message, snapshot);
+  if (input.destinationAdapter) {
+    const problem = await solanaRecipientProblem(
+      input.destination,
+      input.destinationAdapter,
+      recipientUsdcAta,
+    );
+    if (problem) {
+      return fail(steps, "burn", problem, problem.message, snapshot);
+    }
   }
 
   try {
@@ -224,6 +243,7 @@ export async function executeStarknetToSolana(
         network: input.network,
         ...(input.fetch && { fetch: input.fetch }),
         ...attestationPolling(input),
+        ...(forwarded && { isDone: isForwardSettled }),
       },
     );
   } catch (cause) {
@@ -265,6 +285,19 @@ export async function executeStarknetToSolana(
   listeners?.onStep?.(steps[2]);
 
   const destAdapter = input.destinationAdapter;
+  if (forwarded || !destAdapter) {
+    const outcome = awaitSolanaForward(message, steps, snapshot, listeners);
+    return outcome.kind === "success"
+      ? outcome
+      : fail(
+          steps,
+          "mint",
+          outcome.cause,
+          outcome.message,
+          snapshot,
+          outcome.category,
+        );
+  }
   try {
     const cluster = await destAdapter.getCluster();
     if (cluster !== input.destination.cluster) {
