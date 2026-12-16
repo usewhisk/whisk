@@ -2,7 +2,7 @@
  * A merchant server signs a `SendResult` envelope, its webhook receiver
  * verifies it, and the UI rebuilds the receipt from the stored source-tx hash.
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Base } from "@usewhisk/cctp";
 import type { EvmAdapter } from "../engine/adapter.js";
 import {
@@ -14,6 +14,7 @@ import {
 import { deriveReceiptView } from "../recovery/receipt.js";
 
 import { createWhisk } from "../engine/createWhisk.js";
+import { createFakeIris, type FakeIris } from "../test/harness/index.js";
 
 const SECRET = "whsk_test_secret_a1b2c3d4e5f6";
 const SUCCESS_HASH =
@@ -38,11 +39,23 @@ function makeAdapter(): EvmAdapter {
   };
 }
 
+let iris: FakeIris;
+beforeEach(() => {
+  iris = createFakeIris();
+  vi.stubGlobal("fetch", () => {
+    throw new Error("the engine used the global fetch");
+  });
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 describe("webhook + receipt + metadata pipeline", () => {
   it("signs a SendResult envelope, verifies it, and re-derives the receipt", async () => {
     // 1. Engine runs a same-chain Send and stamps metadata on the result.
     const engine = createWhisk({
       chains: ["Base"],
+      fetch: iris.fetch,
       defaultMetadata: { app: "checkout-demo" },
     });
     const adapter = makeAdapter();
@@ -102,7 +115,7 @@ describe("webhook + receipt + metadata pipeline", () => {
   });
 
   it("rejects a tampered envelope body", async () => {
-    const engine = createWhisk({ chains: ["Base"] });
+    const engine = createWhisk({ chains: ["Base"], fetch: iris.fetch });
     const adapter = makeAdapter();
     const quote = await engine.quote({
       sourceChain: "Base",

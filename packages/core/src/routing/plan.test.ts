@@ -139,6 +139,27 @@ describe("planRoute", () => {
     });
   });
 
+  it("asks for an EVM wallet, with the right article, when only the destination is EVM", () => {
+    expect(() =>
+      planRoute({
+        source: "Stellar_Testnet",
+        destination: "Arc_Testnet",
+        connected: ["stellar"],
+        useForwarder: false,
+      }),
+    ).toThrow("Connect an EVM wallet to finish the transfer on Arc Testnet.");
+    expect(() =>
+      planRoute({
+        source: "Arc_Testnet",
+        destination: "Solana_Devnet",
+        connected: ["evm"],
+        useForwarder: true,
+      }),
+    ).toThrow(
+      "Connect a Solana wallet to finish the transfer on Solana Devnet.",
+    );
+  });
+
   it("refuses a source wallet of the wrong ecosystem", () => {
     expect(() =>
       planRoute({

@@ -534,7 +534,7 @@ export const CronosTestnet = {
   explorerUrl: "https://explorer.cronos.com/testnet",
   capabilities: {
     fastSource: false,
-    forwardingDestination: false,
+    forwardingDestination: true,
     upfrontFeeSource: false,
     standardFeeSwitch: true,
   },
@@ -551,13 +551,14 @@ export const PlasmaTestnet = {
   usdcDecimals: 6,
   tokenMessenger: TOKEN_MESSENGER_V2_EVM_TESTNET,
   messageTransmitter: MESSAGE_TRANSMITTER_V2_EVM_TESTNET,
+  tokenMessengerWithFees: TOKEN_MESSENGER_WITH_FEES_EVM_TESTNET,
   nativeCurrency: { symbol: "XPL", decimals: 18 },
   defaultRpcUrls: ["https://testnet-rpc.plasma.to"],
   explorerUrl: "https://testnet.plasmascan.to",
   capabilities: {
     fastSource: false,
-    forwardingDestination: false,
-    upfrontFeeSource: false,
+    forwardingDestination: true,
+    upfrontFeeSource: true,
     standardFeeSwitch: true,
   },
 } as const satisfies EvmChain;
@@ -581,7 +582,7 @@ export const XLayerTestnet = {
   explorerUrl: "https://www.okx.com/web3/explorer/xlayer-test",
   capabilities: {
     fastSource: true,
-    forwardingDestination: false,
+    forwardingDestination: true,
     upfrontFeeSource: false,
     standardFeeSwitch: true,
   },

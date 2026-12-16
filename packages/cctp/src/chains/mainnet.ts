@@ -530,13 +530,14 @@ export const Cronos = {
   usdcDecimals: 6,
   tokenMessenger: TOKEN_MESSENGER_V2_EVM_MAINNET,
   messageTransmitter: MESSAGE_TRANSMITTER_V2_EVM_MAINNET,
+  tokenMessengerWithFees: TOKEN_MESSENGER_WITH_FEES_EVM_MAINNET,
   nativeCurrency: { symbol: "CRO", decimals: 18 },
   defaultRpcUrls: ["https://evm.cronos.com"],
   explorerUrl: "https://explorer.cronos.com",
   capabilities: {
     fastSource: false,
-    forwardingDestination: false,
-    upfrontFeeSource: false,
+    forwardingDestination: true,
+    upfrontFeeSource: true,
     standardFeeSwitch: true,
   },
 } as const satisfies EvmChain;
@@ -552,13 +553,14 @@ export const Plasma = {
   usdcDecimals: 6,
   tokenMessenger: TOKEN_MESSENGER_V2_EVM_MAINNET,
   messageTransmitter: MESSAGE_TRANSMITTER_V2_EVM_MAINNET,
+  tokenMessengerWithFees: TOKEN_MESSENGER_WITH_FEES_EVM_MAINNET,
   nativeCurrency: { symbol: "XPL", decimals: 18 },
   defaultRpcUrls: ["https://rpc.plasma.to"],
   explorerUrl: "https://plasmascan.to",
   capabilities: {
     fastSource: false,
-    forwardingDestination: false,
-    upfrontFeeSource: false,
+    forwardingDestination: true,
+    upfrontFeeSource: true,
     standardFeeSwitch: true,
   },
 } as const satisfies EvmChain;
@@ -579,7 +581,7 @@ export const XLayer = {
   explorerUrl: "https://www.okx.com/web3/explorer/xlayer",
   capabilities: {
     fastSource: true,
-    forwardingDestination: false,
+    forwardingDestination: true,
     upfrontFeeSource: false,
     standardFeeSwitch: true,
   },

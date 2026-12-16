@@ -7,7 +7,11 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { RouteUnavailableError, UserRejectedError } from "@usewhisk/core";
+import {
+  InvalidAddressError,
+  RouteUnavailableError,
+  UserRejectedError,
+} from "@usewhisk/core";
 import {
   PAYER,
   RECIPIENT,
@@ -16,13 +20,16 @@ import {
   sameChainQuote,
 } from "../test/widget.js";
 
+// wagmi's config is one object for the app's life; a fresh one per render
+// would rebuild the adapter and requote on every render.
+const wagmiConfig = vi.hoisted(() => ({}));
 vi.mock("wagmi", () => ({
   useAccount: () => ({
     address: PAYER,
     isConnected: true,
     chain: { name: "Base" },
   }),
-  useConfig: () => ({}),
+  useConfig: () => wagmiConfig,
   useConnect: () => ({ connectors: [], connect: vi.fn(), reset: vi.fn() }),
   useDisconnect: () => ({ disconnect: vi.fn() }),
 }));
@@ -82,6 +89,54 @@ describe("WhiskSend errors", () => {
     process.off("unhandledRejection", onRejection);
     expect(rejections).toEqual([]);
     expect((button as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe("WhiskSend unmintable recipient", () => {
+  it("says why the USDC contract is refused and keeps the button off", async () => {
+    const engine = fakeEngine();
+    const message =
+      "This is the USDC contract on Base, not a wallet. USDC sent here is lost.";
+    engine.quote.mockRejectedValue(
+      new InvalidAddressError(RECIPIENT, undefined, message),
+    );
+    render(
+      <WithWhisk engine={engine}>
+        <WhiskSend defaultRecipient={RECIPIENT} defaultAmount="5" />
+      </WithWhisk>,
+    );
+
+    expect(await screen.findByText(message)).toBeTruthy();
+    const send = screen.getByRole("button", { name: "Send USDC" });
+    expect((send as HTMLButtonElement).disabled).toBe(true);
+    expect(engine.send).not.toHaveBeenCalled();
+  });
+});
+
+describe("WhiskSend quoting", () => {
+  it("says it is getting a quote while one is in flight, then offers to send", async () => {
+    const engine = fakeEngine();
+    let finish: (quote: ReturnType<typeof sameChainQuote>) => void = () =>
+      undefined;
+    engine.quote.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    render(
+      <WithWhisk engine={engine}>
+        <WhiskSend defaultRecipient={RECIPIENT} defaultAmount="5" />
+      </WithWhisk>,
+    );
+    const waiting = await screen.findByRole("button", {
+      name: "Getting a quote…",
+    });
+    expect((waiting as HTMLButtonElement).disabled).toBe(true);
+    finish(sameChainQuote("5"));
+    expect(
+      await screen.findByRole("button", { name: "Send USDC" }),
+    ).toBeDefined();
   });
 });
 

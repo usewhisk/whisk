@@ -169,7 +169,23 @@ async function checkRecipient(
       },
     );
     if (deploy) throw deploy;
-  } else if (!viemIsAddress(params.recipient.address)) {
-    throw new InvalidAddressError(params.recipient.address);
+  } else {
+    const address = params.recipient.address;
+    if (!viemIsAddress(address)) throw new InvalidAddressError(address);
+    // Both are valid addresses, yet USDC burned to them is never minted.
+    if (BigInt(address) === 0n) {
+      throw new InvalidAddressError(
+        address,
+        undefined,
+        "The zero address cannot receive USDC.",
+      );
+    }
+    if (address.toLowerCase() === destination.usdc.toLowerCase()) {
+      throw new InvalidAddressError(
+        address,
+        undefined,
+        `This is the USDC contract on ${destination.label}, not a wallet. USDC sent here is lost.`,
+      );
+    }
   }
 }
