@@ -8,6 +8,7 @@ import {
   StrKey,
 } from "@stellar/stellar-sdk";
 import {
+  Avalanche,
   Base,
   CCTP_FORWARD_HOOK_DATA,
   Solana,
@@ -987,5 +988,74 @@ describe("a Starknet recipient is checked when quoting", () => {
     await expect(quote(STARKNET_RECIPIENT)).rejects.toMatchObject({
       reason: "recipient_not_deployed",
     });
+  });
+});
+
+describe("into EVM, an address USDC can never reach is refused before the burn", () => {
+  const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
+
+  const quoteInto = (
+    recipient: string,
+    sourceAdapter: WhiskAdapter,
+    source: Chain = "Solana",
+  ) =>
+    engineFor(source, "Avalanche").quote({
+      sourceChain: source,
+      destinationChain: "Avalanche",
+      recipient: { address: recipient, chain: "Avalanche" },
+      amount: "5",
+      adapter: sourceAdapter,
+    });
+
+  it.each([
+    ["checksummed", Avalanche.usdc],
+    ["lowercase", Avalanche.usdc.toLowerCase()],
+  ])("refuses the destination's USDC contract, %s", async (_, address) => {
+    const solana = createFakeSolanaWallet(Solana);
+    await expect(quoteInto(address, solana.adapter)).rejects.toMatchObject({
+      code: "INVALID_ADDRESS",
+      message:
+        "This is the USDC contract on Avalanche, not a wallet. USDC sent here is lost.",
+    });
+    expect(solana.burns).toEqual([]);
+  });
+
+  it("refuses the zero address", async () => {
+    const wallet = baseWallet();
+    await expect(
+      quoteInto(ZERO_ADDRESS, wallet.adapter, "Base"),
+    ).rejects.toMatchObject({
+      code: "INVALID_ADDRESS",
+      message: "The zero address cannot receive USDC.",
+    });
+    expect(wallet.batches).toEqual([]);
+  });
+
+  it("refuses them on a same-chain send too", async () => {
+    const wallet = baseWallet();
+    const engine = createWhisk({ chains: ["Base"], fetch: iris.fetch });
+    const quote = (recipient: string) =>
+      engine.quote({
+        sourceChain: "Base",
+        destinationChain: "Base",
+        recipient: { address: recipient, chain: "Base" },
+        amount: "5",
+        adapter: wallet.adapter,
+      });
+    await expect(quote(Base.usdc)).rejects.toMatchObject({
+      message:
+        "This is the USDC contract on Base, not a wallet. USDC sent here is lost.",
+    });
+    await expect(quote(ZERO_ADDRESS)).rejects.toMatchObject({
+      message: "The zero address cannot receive USDC.",
+    });
+    expect(wallet.batches).toEqual([]);
+  });
+
+  it("still quotes an ordinary address", async () => {
+    const solana = createFakeSolanaWallet(Solana);
+    await expect(
+      quoteInto(EVM_RECIPIENT, solana.adapter),
+    ).resolves.toMatchObject({ recipient: { address: EVM_RECIPIENT } });
   });
 });
