@@ -184,7 +184,7 @@ export function createFakeStarknetWallet(chain: StarknetChain) {
         entrypoints.push(call.entrypoint);
         if (call.entrypoint.startsWith("deposit_for_burn")) {
           // u256 amount, domain, u256 recipient, token, u256 caller,
-          // u256 max fee, threshold, then the hook. Only its presence is kept.
+          // u256 max fee, threshold, then the hook as a Cairo ByteArray.
           const c = call.calldata;
           burns.push({
             amount: u256(c[0]!, c[1]!),
@@ -193,7 +193,7 @@ export function createFakeStarknetWallet(chain: StarknetChain) {
             destinationCaller: word(c[6]!, c[7]!),
             maxFee: u256(c[8]!, c[9]!),
             minFinalityThreshold: Number(c[10]),
-            ...(c.length > 11 && { hookData: "0x" as Hex }),
+            ...(c.length > 11 && { hookData: byteArrayToHex(c.slice(11)) }),
           });
         }
       }
@@ -205,4 +205,17 @@ export function createFakeStarknetWallet(chain: StarknetChain) {
     },
   };
   return { adapter, address, burns, entrypoints };
+}
+
+function byteArrayToHex(felts: readonly string[]): Hex {
+  const words = Number(felts[0]);
+  const chunk = (felt: string, bytes: number) =>
+    BigInt(felt)
+      .toString(16)
+      .padStart(bytes * 2, "0");
+  let out = "";
+  for (let i = 1; i <= words; i++) out += chunk(felts[i]!, 31);
+  const pendingLen = Number(felts[words + 2]);
+  if (pendingLen > 0) out += chunk(felts[words + 1]!, pendingLen);
+  return `0x${out}`;
 }

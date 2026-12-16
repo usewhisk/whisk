@@ -36,10 +36,6 @@ export type PlanRouteInput = {
   useForwarder: boolean;
 };
 
-// Circle relays the mint only for burns from these sources. Stellar and
-// Starknet burns reach Iris without a forwarding state.
-const FORWARDING_SOURCES: readonly Ecosystem[] = ["evm", "solana"];
-
 export function planRoute(input: PlanRouteInput): RoutePlan {
   const source = getChain(input.source);
   const destination = getChain(input.destination);
@@ -60,8 +56,7 @@ export function planRoute(input: PlanRouteInput): RoutePlan {
   const forwarded =
     input.useForwarder &&
     destination.ecosystem === "evm" &&
-    destination.capabilities.forwardingDestination &&
-    FORWARDING_SOURCES.includes(source.ecosystem);
+    destination.capabilities.forwardingDestination;
   const mint: RouteMint = forwarded
     ? { kind: "forwarder" }
     : { kind: "adapter", ecosystem: destination.ecosystem };

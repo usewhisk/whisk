@@ -760,15 +760,10 @@ export function createWhisk(config: WhiskConfig): WhiskEngine {
           input.adapter,
           starknetSource,
         );
-        if (!input.destinationAdapter) {
-          throw new ConfigError(
-            "Starknet → EVM bridge requires a destinationAdapter (the EVM wallet that signs receiveMessage).",
-          );
-        }
-        const destAdapter = expectEvmAdapter(
-          input.destinationAdapter,
-          evmDestination,
-        );
+        const destAdapter =
+          !forwarded && input.destinationAdapter
+            ? expectEvmAdapter(input.destinationAdapter, evmDestination)
+            : undefined;
         return executeStarknetToEvm(
           {
             network,
@@ -781,8 +776,9 @@ export function createWhisk(config: WhiskConfig): WhiskEngine {
             burnFee: bridge.burnFee,
             forwarderFee: bridge.forwarderFee,
             tier: bridge.tier,
+            useForwarder: forwarded,
             sourceAdapter: starknetAdapter,
-            destinationAdapter: destAdapter,
+            ...(destAdapter && { destinationAdapter: destAdapter }),
           },
           listeners,
         );
@@ -821,8 +817,6 @@ export function createWhisk(config: WhiskConfig): WhiskEngine {
         );
       }
 
-      // Iris's auto-forwarder doesn't relay Stellar-source burns, so the
-      // destination EVM wallet must sign receiveMessage manually.
       if (source.ecosystem === "stellar" && destination.ecosystem === "evm") {
         const stellarSource = source as StellarChain;
         const evmDestination = destination as EvmChain;
@@ -830,15 +824,10 @@ export function createWhisk(config: WhiskConfig): WhiskEngine {
           input.adapter,
           stellarSource,
         );
-        if (!input.destinationAdapter) {
-          throw new ConfigError(
-            "Stellar → EVM bridge requires a destinationAdapter (the EVM wallet that signs receiveMessage).",
-          );
-        }
-        const destAdapter = expectEvmAdapter(
-          input.destinationAdapter,
-          evmDestination,
-        );
+        const destAdapter =
+          !forwarded && input.destinationAdapter
+            ? expectEvmAdapter(input.destinationAdapter, evmDestination)
+            : undefined;
         return executeStellarToEvm(
           {
             network,
@@ -851,8 +840,9 @@ export function createWhisk(config: WhiskConfig): WhiskEngine {
             burnFee: bridge.burnFee,
             forwarderFee: bridge.forwarderFee,
             tier: bridge.tier,
+            useForwarder: forwarded,
             sourceAdapter: stellarAdapter,
-            destinationAdapter: destAdapter,
+            ...(destAdapter && { destinationAdapter: destAdapter }),
           },
           listeners,
         );

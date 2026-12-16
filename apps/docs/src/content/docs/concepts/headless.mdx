@@ -120,8 +120,9 @@ await engine.send({
 });
 ```
 
-For EVM→EVM and Solana→EVM, the Iris Forwarder auto-mints and
-`destinationAdapter` is unused. Whisk selects the right code path
+Into an EVM chain Circle forwards, the Iris Forwarder auto-mints from
+every source (EVM, Solana, Stellar and Starknet) and `destinationAdapter`
+is unused. Whisk selects the right code path
 per route.
 
 ## Related
