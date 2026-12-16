@@ -175,15 +175,38 @@ describe("planRoute", () => {
     expect(plan.requiredAdapters).toEqual(["solana", "evm"]);
   });
 
-  it("mints Starknet to EVM with the EVM wallet, since Circle does not forward from Starknet", () => {
-    const plan = planRoute({
-      source: "Starknet",
-      destination: "Base",
-      connected: ["starknet", "evm"],
-      useForwarder: true,
-    });
-    expect(plan.mint).toEqual({ kind: "adapter", ecosystem: "evm" });
-  });
+  it.each([
+    ["Stellar", "stellar"],
+    ["Starknet", "starknet"],
+  ] as const)(
+    "forwards %s to EVM with only the source wallet",
+    (source, ecosystem) => {
+      const plan = planRoute({
+        source,
+        destination: "Base",
+        connected: [ecosystem],
+        useForwarder: true,
+      });
+      expect(plan.mint).toEqual({ kind: "forwarder" });
+      expect(plan.requiredAdapters).toEqual([ecosystem]);
+    },
+  );
+
+  it.each([
+    ["Stellar", "stellar"],
+    ["Starknet", "starknet"],
+  ] as const)(
+    "mints %s to EVM with the EVM wallet when forwarding is off",
+    (source, ecosystem) => {
+      const plan = planRoute({
+        source,
+        destination: "Base",
+        connected: [ecosystem, "evm"],
+        useForwarder: false,
+      });
+      expect(plan.mint).toEqual({ kind: "adapter", ecosystem: "evm" });
+    },
+  );
 
   it("plans a source with no Fast Transfer as Standard", () => {
     const plan = planRoute({

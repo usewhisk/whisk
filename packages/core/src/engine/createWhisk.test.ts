@@ -392,14 +392,6 @@ describe("route planning", () => {
   });
 });
 
-const UNFORWARDED_MESSAGE: IrisMessage = {
-  message: FORWARDED_MESSAGE.message,
-  attestation: FORWARDED_MESSAGE.attestation,
-  eventNonce: "1",
-  status: "complete",
-  cctpVersion: 2,
-};
-
 describe("Standard-only sources", () => {
   it("#91 bridges from Arc as a Standard transfer", async () => {
     const engine = createWhisk({ chains: ["Arc_Testnet", "Base_Sepolia"] });
@@ -431,7 +423,7 @@ describe("Standard-only sources", () => {
   });
 
   it("#91 burns from Stellar with the Standard threshold", async () => {
-    iris.replyToMessages({ message: UNFORWARDED_MESSAGE });
+    iris.replyToMessages({ message: FORWARDED_MESSAGE });
     const engine = createWhisk({
       chains: ["Stellar_Testnet", "Base_Sepolia"],
     });
@@ -453,23 +445,22 @@ describe("Standard-only sources", () => {
         return 1;
       },
     };
-    const evm = createFakeEvmWallet({ chainId: BaseSepolia.evmChainId });
     const params = {
       sourceChain: "Stellar_Testnet",
       destinationChain: "Base_Sepolia",
       recipient: { address: RECIPIENT, chain: "Base_Sepolia" },
       amount: "5",
       adapter: stellar,
-      destinationAdapter: evm.adapter,
     } as const;
     const quote = await engine.quote(params);
     expect(quote.plan?.speed).toBe("standard");
 
     const result = await engine.send({ ...params, quote });
     expect(result.kind).toBe("success");
-    const burn = invocations.find((i) => i.functionName === "deposit_for_burn");
+    const burn = invocations.find(
+      (i) => i.functionName === "deposit_for_burn_with_hook",
+    );
     expect(scValToNative(burn!.args[7]!)).toBe(2000);
-    expect(evm.mints.map((m) => m.chainId)).toEqual([BaseSepolia.evmChainId]);
   });
 });
 

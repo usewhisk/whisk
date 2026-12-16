@@ -14,6 +14,7 @@ import {
   Starknet,
   Stellar,
   buildStellarForwarderHookData,
+  canonicalToStellarSubunits,
   contractStrkeyToBytes32Hex,
   toBytes32,
   type IrisMessage,
@@ -90,8 +91,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const engineFor = (source: Chain, destination: Chain) =>
-  createWhisk({ chains: [source, destination], fetch: iris.fetch });
+const engineFor = (
+  source: Chain,
+  destination: Chain,
+  options: { useForwarder?: boolean } = {},
+) =>
+  createWhisk({ chains: [source, destination], fetch: iris.fetch, ...options });
 
 function baseWallet() {
   const wallet = createFakeEvmWallet({ chainId: Base.evmChainId });
@@ -116,10 +121,15 @@ type Route = {
   sourceAdapter: WhiskAdapter;
   destinationAdapter?: WhiskAdapter;
   message: IrisMessage;
+  useForwarder?: boolean;
 };
 
 async function send(route: Route) {
-  const engine = engineFor(route.source, route.destination);
+  const engine = engineFor(route.source, route.destination, {
+    ...(route.useForwarder !== undefined && {
+      useForwarder: route.useForwarder,
+    }),
+  });
   const quote = await engine.quote({
     sourceChain: route.source,
     destinationChain: route.destination,
@@ -142,7 +152,11 @@ async function send(route: Route) {
 }
 
 async function refusesWithoutDestinationWallet(route: Route) {
-  const engine = engineFor(route.source, route.destination);
+  const engine = engineFor(route.source, route.destination, {
+    ...(route.useForwarder !== undefined && {
+      useForwarder: route.useForwarder,
+    }),
+  });
   const quote = await engine.quote({
     sourceChain: route.source,
     destinationChain: route.destination,
@@ -381,7 +395,57 @@ describe("Solana source", () => {
 });
 
 describe("Stellar source", () => {
-  it("Stellar to EVM: mints with the EVM wallet", async () => {
+  it("Stellar to EVM: Circle forwards, with only the Stellar wallet", async () => {
+    const stellar = createFakeStellarWallet(Stellar);
+    const { quote, result } = await send({
+      source: "Stellar",
+      destination: "Base",
+      recipient: EVM_RECIPIENT,
+      sourceAdapter: stellar.adapter,
+      message: {
+        ...FORWARDED,
+        message: burnMessage(Stellar.cctpDomain, Base.cctpDomain),
+      },
+    });
+    expect(result).toMatchObject({
+      kind: "success",
+      finalTxHash: FORWARDED.forwardTxHash,
+    });
+    expect(quote.subunits.forwarderFee).toBeGreaterThan(0n);
+    expect(stellar.invocations).toContain("deposit_for_burn_with_hook");
+    expectBurn(stellar.burns, {
+      destinationDomain: Base.cctpDomain,
+      mintRecipient: toBytes32(EVM_RECIPIENT),
+      destinationCaller: ZERO32,
+      maxFee: canonicalToStellarSubunits(quote.subunits.maxFee),
+      hookData: CCTP_FORWARD_HOOK_DATA,
+    });
+  });
+
+  it("Stellar to EVM: a failed forward keeps the burn for recovery", async () => {
+    const stellar = createFakeStellarWallet(Stellar);
+    const { result } = await send({
+      source: "Stellar",
+      destination: "Base",
+      recipient: EVM_RECIPIENT,
+      sourceAdapter: stellar.adapter,
+      message: {
+        ...attested(Stellar.cctpDomain, Base.cctpDomain),
+        forwardState: "FAILED",
+      },
+    });
+    expect(result.kind).toBe("failure");
+    if (result.kind !== "failure") return;
+    expect(result.raw).toMatchObject({
+      sourceDomain: Stellar.cctpDomain,
+      destinationDomain: Base.cctpDomain,
+      burnTxHash: expect.any(String),
+      message: expect.any(String),
+      attestation: expect.any(String),
+    });
+  });
+
+  it("Stellar to EVM: mints with the EVM wallet when forwarding is off", async () => {
     const stellar = createFakeStellarWallet(Stellar);
     const evm = createFakeEvmWallet({ chainId: Base.evmChainId });
     const route: Route = {
@@ -391,14 +455,17 @@ describe("Stellar source", () => {
       sourceAdapter: stellar.adapter,
       destinationAdapter: evm.adapter,
       message: attested(Stellar.cctpDomain, Base.cctpDomain),
+      useForwarder: false,
     };
     const { quote, result } = await send(route);
     expect(result.kind).toBe("success");
+    expect(quote.subunits.forwarderFee).toBe(0n);
+    expect(stellar.invocations).not.toContain("deposit_for_burn_with_hook");
     expectBurn(stellar.burns, {
       destinationDomain: Base.cctpDomain,
       mintRecipient: toBytes32(EVM_RECIPIENT),
       destinationCaller: ZERO32,
-      maxFee: quote.subunits.maxFee,
+      maxFee: canonicalToStellarSubunits(quote.subunits.maxFee),
     });
     expect(evm.mints.map((m) => m.chainId)).toEqual([Base.evmChainId]);
 
@@ -470,7 +537,58 @@ describe("Stellar source", () => {
 });
 
 describe("Starknet source", () => {
-  it("Starknet to EVM: mints with the EVM wallet", async () => {
+  it("Starknet to EVM: Circle forwards, with only the Starknet wallet", async () => {
+    const starknet = createFakeStarknetWallet(Starknet);
+    const { quote, result } = await send({
+      source: "Starknet",
+      destination: "Base",
+      recipient: EVM_RECIPIENT,
+      sourceAdapter: starknet.adapter,
+      message: {
+        ...FORWARDED,
+        message: burnMessage(Starknet.cctpDomain, Base.cctpDomain),
+      },
+    });
+    expect(result).toMatchObject({
+      kind: "success",
+      finalTxHash: FORWARDED.forwardTxHash,
+    });
+    expect(quote.subunits.forwarderFee).toBeGreaterThan(0n);
+    expect(starknet.entrypoints).toContain("deposit_for_burn_with_hook");
+    expectBurn(starknet.burns, {
+      amount: quote.subunits.burnAmount,
+      destinationDomain: Base.cctpDomain,
+      mintRecipient: toBytes32(EVM_RECIPIENT),
+      destinationCaller: ZERO32,
+      maxFee: quote.subunits.maxFee,
+      hookData: CCTP_FORWARD_HOOK_DATA,
+    });
+  });
+
+  it("Starknet to EVM: a failed forward keeps the burn for recovery", async () => {
+    const starknet = createFakeStarknetWallet(Starknet);
+    const { result } = await send({
+      source: "Starknet",
+      destination: "Base",
+      recipient: EVM_RECIPIENT,
+      sourceAdapter: starknet.adapter,
+      message: {
+        ...attested(Starknet.cctpDomain, Base.cctpDomain),
+        forwardState: "FAILED",
+      },
+    });
+    expect(result.kind).toBe("failure");
+    if (result.kind !== "failure") return;
+    expect(result.raw).toMatchObject({
+      sourceDomain: Starknet.cctpDomain,
+      destinationDomain: Base.cctpDomain,
+      burnTxHash: expect.any(String),
+      message: expect.any(String),
+      attestation: expect.any(String),
+    });
+  });
+
+  it("Starknet to EVM: mints with the EVM wallet when forwarding is off", async () => {
     const starknet = createFakeStarknetWallet(Starknet);
     const evm = createFakeEvmWallet({ chainId: Base.evmChainId });
     const route: Route = {
@@ -480,9 +598,12 @@ describe("Starknet source", () => {
       sourceAdapter: starknet.adapter,
       destinationAdapter: evm.adapter,
       message: attested(Starknet.cctpDomain, Base.cctpDomain),
+      useForwarder: false,
     };
     const { quote, result } = await send(route);
     expect(result.kind).toBe("success");
+    expect(quote.subunits.forwarderFee).toBe(0n);
+    expect(starknet.entrypoints).not.toContain("deposit_for_burn_with_hook");
     expectBurn(starknet.burns, {
       destinationDomain: Base.cctpDomain,
       mintRecipient: toBytes32(EVM_RECIPIENT),
