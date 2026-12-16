@@ -48,8 +48,7 @@ export function SiteFooter() {
     <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5 text-[12px] text-ink-muted">
       <span>© 2026 OpenForest Foundation · Public ledger · Q4 audit</span>
       <span className="inline-flex items-center gap-1.5">
-        Built with <strong className="text-canopy">Whisk</strong> on Circle App
-        Kit
+        Built with <strong className="text-canopy">Whisk</strong> on Circle CCTP
       </span>
     </footer>
   );
