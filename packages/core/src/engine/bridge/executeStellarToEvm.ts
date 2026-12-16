@@ -1,6 +1,7 @@
 /**
- * Stellar to EVM bridge. Iris reports no forwarding state for Stellar
- * burns, so the EVM wallet signs `receiveMessage` once Iris attests.
+ * Stellar to EVM bridge. Circle's forwarder mints on the EVM side, or with
+ * forwarding off the EVM wallet signs `receiveMessage`. A forwarder FAILED
+ * state returns a failure with the recovery snapshot.
  *
  * Soroban takes `amount` and `maxFee` in Stellar's 7-decimal subunits; the
  * contract drops the 7th decimal to produce the 6-decimal amount the CCTP
@@ -12,6 +13,8 @@ import {
   buildStellarApproveInvocation,
   buildStellarBurnIntent,
   canonicalToStellarSubunits,
+  CCTP_FORWARD_HOOK_DATA,
+  isForwardDone,
   pollMessages,
   type BurnFeeTier,
   type EvmChain,
@@ -20,7 +23,8 @@ import {
   type IrisMessage,
   type StellarChain,
 } from "@usewhisk/cctp";
-import { ConfigError, toWhiskError, WhiskError } from "../../errors/errors.js";
+import { hexToBytes } from "viem";
+import { toWhiskError, WhiskError } from "../../errors/errors.js";
 import type { Step, StepName } from "../../types/step.js";
 import type {
   EvmAdapter,
@@ -45,9 +49,10 @@ export type ExecuteStellarToEvmInput = {
   forwarderFee: bigint;
   tier: BurnFeeTier;
   forwarderLevel?: keyof ForwarderFeeTier;
+  useForwarder?: boolean;
   sourceAdapter: StellarAdapter;
-  /** Signs `receiveMessage` on the EVM destination. */
-  destinationAdapter: EvmAdapter;
+  /** Signs `receiveMessage` on the destination when forwarding is off. */
+  destinationAdapter?: EvmAdapter;
   pollIntervalMs?: number;
   pollTimeoutMs?: number;
   fetch?: typeof fetch;
@@ -59,11 +64,7 @@ export async function executeStellarToEvm(
   input: ExecuteStellarToEvmInput,
   listeners?: SendListeners,
 ): Promise<SendResult> {
-  if (!input.destinationAdapter || input.destinationAdapter.kind !== "evm") {
-    throw new ConfigError(
-      "executeStellarToEvm: destinationAdapter must be an EvmAdapter (Iris doesn't auto-forward Stellar burns).",
-    );
-  }
+  const useForwarder = input.useForwarder ?? true;
   const steps: Step[] = ALL_STEPS.map((name) => ({ name, state: "pending" }));
   // The approve goes in the same submission as the burn.
   steps[0] = { name: "approve", state: "noop" };
@@ -79,6 +80,17 @@ export async function executeStellarToEvm(
     recipientAddress: input.recipientAddress,
   };
 
+  const mintAdapter = useForwarder ? undefined : input.destinationAdapter;
+  if (!useForwarder && !mintAdapter) {
+    return fail(
+      steps,
+      "burn",
+      new Error("An EVM wallet is needed to mint on the destination."),
+      "An EVM wallet is needed to mint on the destination.",
+      snapshot,
+    );
+  }
+
   // CCTP mintRecipient is 32 bytes: the 20-byte address left-padded.
   const mintRecipientBytes32 = new Uint8Array(32);
   const evmAddrHex = input.recipientAddress.slice(2);
@@ -91,8 +103,6 @@ export async function executeStellarToEvm(
   // A zero destinationCaller lets anyone call receiveMessage.
   const destCallerBytes32 = new Uint8Array(32);
 
-  // No hook data: Circle doesn't forward Stellar burns, so it would only
-  // cost Soroban fees.
   const stellarAmount = canonicalToStellarSubunits(input.burnAmount);
   const stellarMaxFee = canonicalToStellarSubunits(input.maxFee);
 
@@ -107,6 +117,9 @@ export async function executeStellarToEvm(
       mintRecipientBytes32,
       destinationCallerBytes32: destCallerBytes32,
       caller: input.sourceAdapter.address,
+      ...(useForwarder && {
+        hookData: hexToBytes(CCTP_FORWARD_HOOK_DATA),
+      }),
     });
   } catch (cause) {
     return fail(
@@ -276,11 +289,70 @@ export async function executeStellarToEvm(
   steps[2] = { name: "fetchAttestation", state: "success" };
   listeners?.onStep?.(steps[2]);
 
-  const destAdapter = input.destinationAdapter;
+  if (mintAdapter) {
+    return mintWithAdapter(
+      mintAdapter,
+      input.destination,
+      message,
+      steps,
+      snapshot,
+      listeners,
+    );
+  }
+
+  if (isForwardDone(message)) {
+    snapshot.forwardTxHash = message.forwardTxHash ?? undefined;
+    steps[3] = {
+      name: "mint",
+      state: "success",
+      forwarded: true,
+      ...(message.forwardTxHash ? { txHash: message.forwardTxHash } : {}),
+    };
+    listeners?.onStep?.(steps[3]);
+    return {
+      kind: "success",
+      ...(message.forwardTxHash && { finalTxHash: message.forwardTxHash }),
+      steps,
+    };
+  }
+
+  if (message.forwardState === "FAILED") {
+    return fail(
+      steps,
+      "mint",
+      new Error("Forwarder reported FAILED on the EVM mint."),
+      "Forwarder reported FAILED. Use the snapshot to recover manually.",
+      snapshot,
+      "failed_offchain",
+    );
+  }
+
+  return fail(
+    steps,
+    "mint",
+    new Error(
+      `Forwarder did not finalize within the polling window (state=${
+        message.forwardState ?? "unknown"
+      }).`,
+    ),
+    "Forwarder did not finalize in time.",
+    snapshot,
+    "polling_timeout",
+  );
+}
+
+async function mintWithAdapter(
+  destAdapter: EvmAdapter,
+  destination: EvmChain,
+  message: IrisMessage,
+  steps: Step[],
+  snapshot: BridgeRecoverySnapshot,
+  listeners: SendListeners | undefined,
+): Promise<SendResult> {
   let mintCalldata: EvmCall;
   try {
     const mintIntent = buildMintIntent({
-      destination: input.destination,
+      destination: destination,
       message: message.message,
       attestation: message.attestation,
     });
@@ -297,8 +369,8 @@ export async function executeStellarToEvm(
 
   try {
     const live = await destAdapter.getChainId();
-    if (live !== input.destination.evmChainId) {
-      await destAdapter.switchChain(input.destination.evmChainId);
+    if (live !== destination.evmChainId) {
+      await destAdapter.switchChain(destination.evmChainId);
     }
   } catch (cause) {
     return fail(
