@@ -186,8 +186,11 @@ describe("createWhisk", () => {
     );
   });
 
-  it("requires a destinationAdapter for EVM → Solana bridges", async () => {
-    const engine = createWhisk({ chains: ["Base", "Solana"] });
+  it("requires a destinationAdapter for EVM → Solana bridges without forwarding", async () => {
+    const engine = createWhisk({
+      chains: ["Base", "Solana"],
+      useForwarder: false,
+    });
     const adapter = makeAdapter();
     const quote = await engine.quote({
       sourceChain: "Base",
@@ -339,7 +342,10 @@ describe("route planning", () => {
   });
 
   it("asks for the destination wallet at quote time", async () => {
-    const engine = createWhisk({ chains: ["Base", "Solana"] });
+    const engine = createWhisk({
+      chains: ["Base", "Solana"],
+      useForwarder: false,
+    });
     await expect(
       engine.quote({
         sourceChain: "Base",

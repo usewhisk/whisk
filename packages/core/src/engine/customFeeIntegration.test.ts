@@ -139,15 +139,15 @@ const ROUTES: Record<string, () => FeeRoute> = {
     recipient: RECIPIENT,
     message: attested(3),
   }),
-  "Base to Solana": () => {
-    const solana = createFakeSolanaWallet(Solana);
-    return {
-      destination: "Solana",
-      recipient: solana.address,
-      destinationAdapter: solana.adapter,
-      message: attested(Solana.cctpDomain),
-    };
-  },
+  "Base to Solana": () => ({
+    destination: "Solana",
+    recipient: createFakeSolanaWallet(Solana).address,
+    message: {
+      ...attested(Solana.cctpDomain),
+      forwardState: "COMPLETE",
+      forwardTxHash: "5".repeat(88),
+    },
+  }),
   "Base to Stellar": () => ({
     destination: "Stellar",
     recipient: StellarKeypair.random().publicKey(),
@@ -170,7 +170,7 @@ const isMoneyMove = (call: DecodedEvmCall) =>
 const movesMoney = (name: string) =>
   name === "Base to Base"
     ? "transfer"
-    : name === "Base to Stellar"
+    : name === "Base to Stellar" || name === "Base to Solana"
       ? "depositForBurnWithHook"
       : "depositForBurnWithFees";
 

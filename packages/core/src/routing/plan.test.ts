@@ -99,11 +99,9 @@ describe("planRoute", () => {
   });
 
   it.each([
-    ["Base", "Solana", "solana"],
     ["Base", "Stellar", "stellar"],
     ["Base", "Starknet", "starknet"],
     ["Solana", "Stellar", "stellar"],
-    ["Starknet", "Solana", "solana"],
   ] as const)(
     "needs a %s wallet and a destination wallet for %s",
     (source, destination, ecosystem) => {
@@ -119,6 +117,42 @@ describe("planRoute", () => {
     },
   );
 
+  it.each([
+    ["Base", "evm"],
+    ["Stellar", "stellar"],
+    ["Starknet", "starknet"],
+  ] as const)(
+    "forwards %s to Solana with only the source wallet",
+    (source, ecosystem) => {
+      const plan = planRoute({
+        source,
+        destination: "Solana",
+        connected: [ecosystem],
+        useForwarder: true,
+      });
+      expect(plan.mint).toEqual({ kind: "forwarder" });
+      expect(plan.requiredAdapters).toEqual([ecosystem]);
+    },
+  );
+
+  it.each([
+    ["Base", "evm"],
+    ["Stellar", "stellar"],
+    ["Starknet", "starknet"],
+  ] as const)(
+    "mints %s to Solana with the Solana wallet when forwarding is off",
+    (source, ecosystem) => {
+      const plan = planRoute({
+        source,
+        destination: "Solana",
+        connected: [ecosystem, "solana"],
+        useForwarder: false,
+      });
+      expect(plan.mint).toEqual({ kind: "adapter", ecosystem: "solana" });
+      expect(plan.requiredAdapters).toEqual([ecosystem, "solana"]);
+    },
+  );
+
   it("names the missing destination wallet", () => {
     let caught: unknown;
     try {
@@ -126,7 +160,7 @@ describe("planRoute", () => {
         source: "Base",
         destination: "Solana",
         connected: ["evm"],
-        useForwarder: true,
+        useForwarder: false,
       });
     } catch (err) {
       caught = err;
@@ -153,7 +187,7 @@ describe("planRoute", () => {
         source: "Arc_Testnet",
         destination: "Solana_Devnet",
         connected: ["evm"],
-        useForwarder: true,
+        useForwarder: false,
       }),
     ).toThrow(
       "Connect a Solana wallet to finish the transfer on Solana Devnet.",
@@ -180,7 +214,7 @@ describe("planRoute", () => {
     const plan = planRoute({
       source: "Base",
       destination: "Solana",
-      useForwarder: true,
+      useForwarder: false,
     });
     expect(plan.requiredAdapters).toEqual(["evm", "solana"]);
   });
