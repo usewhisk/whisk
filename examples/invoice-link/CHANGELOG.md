@@ -1,5 +1,13 @@
 # @usewhisk/example-invoice-link
 
+## 0.0.13
+
+### Patch Changes
+
+- Updated dependencies [6b1befe]
+  - @usewhisk/core@0.6.0
+  - @usewhisk/react@0.6.0
+
 ## 0.0.12
 
 ### Patch Changes

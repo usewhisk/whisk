@@ -1,5 +1,12 @@
 # @usewhisk/example-node-headless
 
+## 0.0.11
+
+### Patch Changes
+
+- Updated dependencies [6b1befe]
+  - @usewhisk/core@0.6.0
+
 ## 0.0.10
 
 ### Patch Changes

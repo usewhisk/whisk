@@ -1,5 +1,11 @@
 # @usewhisk/core
 
+## 0.6.0
+
+### Minor Changes
+
+- 6b1befe: Optional `appId` and `cloudUrl` turn on Whisk Cloud: quote-time sanctions screening (`ScreeningError` on a hit, before anything is signed), burn and mint reporting, and a recovery link on in-flight transfers. Without an app ID nothing changes.
+
 ## 0.5.0
 
 ### Minor Changes
