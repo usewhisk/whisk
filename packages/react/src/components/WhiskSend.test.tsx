@@ -10,6 +10,7 @@ import {
 import {
   InvalidAddressError,
   RouteUnavailableError,
+  ScreeningError,
   UserRejectedError,
 } from "@usewhisk/core";
 import {
@@ -110,6 +111,58 @@ describe("WhiskSend unmintable recipient", () => {
     const send = screen.getByRole("button", { name: "Send USDC" });
     expect((send as HTMLButtonElement).disabled).toBe(true);
     expect(engine.send).not.toHaveBeenCalled();
+  });
+});
+
+describe("WhiskSend with Whisk Cloud", () => {
+  const RECOVERY_URL =
+    "https://dashboard.usewhisk.xyz/r/trf_01JABCDEFGHJKMNPQRSTVWXYZ0";
+
+  it("refuses a screened payment with a neutral message and keeps the button off", async () => {
+    const engine = fakeEngine();
+    engine.quote.mockRejectedValue(new ScreeningError("hit"));
+    render(
+      <WithWhisk engine={engine}>
+        <WhiskSend defaultRecipient={RECIPIENT} defaultAmount="5" />
+      </WithWhisk>,
+    );
+    expect(
+      await screen.findByText("This payment can't be completed."),
+    ).toBeTruthy();
+    const send = screen.getByRole("button", { name: "Send USDC" });
+    expect((send as HTMLButtonElement).disabled).toBe(true);
+    expect(engine.send).not.toHaveBeenCalled();
+  });
+
+  it("links to the transfer's recovery page once Whisk Cloud has it", async () => {
+    const engine = fakeEngine();
+    engine.send.mockImplementation(async (_params, listeners) => {
+      listeners?.onReported?.({
+        id: "trf_01JABCDEFGHJKMNPQRSTVWXYZ0",
+        state: "reported",
+        recoveryUrl: RECOVERY_URL,
+      });
+      return {
+        kind: "success",
+        finalTxHash: `0x${"cd".repeat(32)}`,
+        steps: [],
+      };
+    });
+    render(
+      <WithWhisk engine={engine}>
+        <WhiskSend defaultRecipient={RECIPIENT} defaultAmount="5" />
+      </WithWhisk>,
+    );
+    const button = await screen.findByRole("button", { name: "Send USDC" });
+    await waitFor(() =>
+      expect((button as HTMLButtonElement).disabled).toBe(false),
+    );
+    fireEvent.click(button);
+    const link = await screen.findByRole("link", {
+      name: "Track this transfer",
+    });
+    expect(link.getAttribute("href")).toBe(RECOVERY_URL);
+    expect(link.getAttribute("rel")).toBe("noreferrer noopener");
   });
 });
 
