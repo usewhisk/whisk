@@ -32,6 +32,11 @@ export type InflightRecord = {
     status: "paid" | "unpaid";
     txHashes?: string[];
   };
+  /** Whisk Cloud's record of this transfer, once it answered the report. */
+  cloud?: {
+    transferId: string;
+    recoveryUrl: string;
+  };
   createdAt: number;
   updatedAt: number;
 };

@@ -73,6 +73,8 @@ export function PlaygroundProviders({
         defaultSourceChain: "Arc_Testnet",
         defaultDestinationChain: "Base_Sepolia",
         appLabel: "whisk-playground",
+        appId: process.env.NEXT_PUBLIC_WHISK_APP_ID || undefined,
+        cloudUrl: process.env.NEXT_PUBLIC_WHISK_CLOUD_URL || undefined,
       }),
     [feeBearer],
   );

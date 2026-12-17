@@ -93,6 +93,8 @@ import type {
   WhiskEngine,
 } from "./types.js";
 
+import { connectCloud } from "../cloud/connect.js";
+
 export function createWhisk(config: WhiskConfig): WhiskEngine {
   if (!config.chains || config.chains.length === 0) {
     throw new ConfigError("createWhisk: at least one chain is required.");
@@ -107,7 +109,12 @@ export function createWhisk(config: WhiskConfig): WhiskEngine {
     useForwarder: config.useForwarder ?? true,
   };
   const resolver = resolvedConfig.resolver ?? addressResolver;
-  const store = resolvedConfig.inflightStore ?? createMemoryInflightStore();
+  const ownStore = resolvedConfig.inflightStore ?? createMemoryInflightStore();
+  const { appId } = resolvedConfig;
+  const cloud = appId
+    ? connectCloud({ ...resolvedConfig, appId }, ownStore)
+    : undefined;
+  const store = cloud?.store ?? ownStore;
   const resumeContext: ResumeContext = {
     store,
     ...(resolvedConfig.fetch && { fetch: resolvedConfig.fetch }),
@@ -1115,7 +1122,7 @@ export function createWhisk(config: WhiskConfig): WhiskEngine {
     throw new ConfigError("Unsupported route kind.");
   }
 
-  return engine;
+  return cloud ? cloud.attach(engine) : engine;
 }
 
 function expectEvmAdapter(adapter: WhiskAdapter, chain: CctpChain): EvmAdapter {

@@ -82,9 +82,20 @@ function parseRecord(raw: string | null): InflightRecord | null {
     (r.sourceTxHash === undefined || typeof r.sourceTxHash === "string") &&
     (r.mintTxHash === undefined || typeof r.mintTxHash === "string") &&
     (r.customFee === undefined || isRecordedFee(r.customFee)) &&
+    (r.cloud === undefined || isCloudLink(r.cloud)) &&
     Number.isFinite(r.createdAt) &&
     Number.isFinite(r.updatedAt);
   return ok ? (value as InflightRecord) : null;
+}
+
+function isCloudLink(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const link = value as Record<string, unknown>;
+  return (
+    typeof link.transferId === "string" &&
+    typeof link.recoveryUrl === "string" &&
+    /^https?:\/\//.test(link.recoveryUrl)
+  );
 }
 
 function isRecordedFee(value: unknown): boolean {

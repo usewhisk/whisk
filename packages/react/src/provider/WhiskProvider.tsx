@@ -28,7 +28,10 @@ import type { WhiskThemeInput } from "../theme/index.js";
 import { WhiskContext, type WhiskContextValue } from "./context.js";
 import { StellarWalletProvider } from "./stellarContext.js";
 import { StarknetWalletProvider } from "./starknetContext.js";
-import { createBrowserInflightStore } from "../lib/inflightStore.js";
+import {
+  createBrowserCloudStorage,
+  createBrowserInflightStore,
+} from "../lib/inflightStore.js";
 import { WhiskPortalContext } from "./portal.js";
 
 export type WhiskProviderProps = {
@@ -76,6 +79,9 @@ export function WhiskProvider({
         useForwarder: config.useForwarder,
         appLabel: config.appLabel,
         inflightStore: config.inflightStore ?? createBrowserInflightStore(),
+        appId: config.appId,
+        cloudUrl: config.cloudUrl,
+        cloudStorage: createBrowserCloudStorage(),
       }),
     // Built once per mount on purpose.
     // eslint-disable-next-line react-hooks/exhaustive-deps

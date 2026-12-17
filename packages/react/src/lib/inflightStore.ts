@@ -1,5 +1,7 @@
 import {
+  createMemoryCloudStorage,
   createMemoryInflightStore,
+  type CloudStorage,
   createStorageInflightStore,
   type InflightStore,
 } from "@usewhisk/core";
@@ -14,6 +16,22 @@ export function createBrowserInflightStore(): InflightStore {
   return storage
     ? createStorageInflightStore(storage)
     : createMemoryInflightStore();
+}
+
+/** Keeps the last verified Whisk Cloud config between page loads. */
+export function createBrowserCloudStorage(): CloudStorage {
+  const storage = writableLocalStorage();
+  if (!storage) return createMemoryCloudStorage();
+  return {
+    get: (key) => storage.getItem(key),
+    set: (key, value) => {
+      try {
+        storage.setItem(key, value);
+      } catch {
+        // A full quota only costs the next page load a fresh handshake.
+      }
+    },
+  };
 }
 
 function writableLocalStorage(): Storage | null {

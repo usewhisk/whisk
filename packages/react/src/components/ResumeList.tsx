@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { formatUnits } from "viem";
 import { getChain, toWhiskError, type InflightRecord } from "@usewhisk/core";
 import { Button } from "./ui/Button.js";
+import { RecoveryLink } from "./ui/RecoveryLink.js";
 import { useWhiskEngine } from "../hooks/useWhiskEngine.js";
 import { useAdapterFor } from "../hooks/useAdapterFor.js";
 
@@ -106,6 +107,9 @@ export function ResumeList() {
               <div className="whisk-help">
                 {delivered ? "Delivered." : STEP_LABEL[record.step]}
               </div>
+              {record.cloud ? (
+                <RecoveryLink url={record.cloud.recoveryUrl} />
+              ) : null}
               {row.error ? (
                 <div className="whisk-help whisk-help--error" role="alert">
                   {row.error}

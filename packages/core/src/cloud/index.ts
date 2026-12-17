@@ -17,3 +17,11 @@ export {
 } from "./config.js";
 export { assertSourceMatchesApp, type AppEnvironment } from "./network.js";
 export { verifySessionToken, type SessionClaims } from "./token.js";
+export {
+  assertScreened,
+  createCloudApi,
+  type CloudApi,
+  type ReportedTransfer,
+  type ScreenOutcome,
+} from "./api.js";
+export { withWhiskCloud, type WhiskCloudEngine } from "./whisk.js";

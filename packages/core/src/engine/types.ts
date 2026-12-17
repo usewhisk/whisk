@@ -1,3 +1,4 @@
+import type { ReportedTransfer } from "../cloud/api.js";
 import type { Chain } from "../types/chain.js";
 import type { Token } from "../types/token.js";
 import type { Quote } from "../types/quote.js";
@@ -76,6 +77,11 @@ export type SendListeners = {
    * any receipt wait. A caller keeping its own records should save it here.
    */
   onBurnSubmitted?: (txHash: string) => void;
+  /**
+   * Called once Whisk Cloud has a record of the burn. Only with an app ID,
+   * and never when the report could not be made.
+   */
+  onReported?: (transfer: ReportedTransfer) => void;
 };
 
 /**
