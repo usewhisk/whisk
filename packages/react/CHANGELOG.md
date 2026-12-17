@@ -1,5 +1,13 @@
 # @usewhisk/react
 
+## 0.5.0
+
+### Patch Changes
+
+- c401880: Circle forwards bridges into Solana. The burn asks Circle to create the recipient's USDC account when it is missing, the quote includes that rent, and the payer no longer connects a Solana wallet. `buildSolanaForwarderHookData` and the `includeRecipientSetup` fee option are new in `@usewhisk/cctp`. A Solana wallet still signs the mint with `useForwarder: false`, or from recovery if Circle reports a failed forward.
+- Updated dependencies [c401880]
+  - @usewhisk/core@0.5.0
+
 ## 0.4.0
 
 ### Patch Changes
