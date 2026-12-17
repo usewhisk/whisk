@@ -1,5 +1,13 @@
 # @usewhisk/example-themed-saas
 
+## 0.0.12
+
+### Patch Changes
+
+- Updated dependencies [c401880]
+  - @usewhisk/core@0.5.0
+  - @usewhisk/react@0.5.0
+
 ## 0.0.11
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @usewhisk/example-vue-headless
 
+## 0.0.8
+
+### Patch Changes
+
+- Updated dependencies [c401880]
+  - @usewhisk/core@0.5.0
+
 ## 0.0.7
 
 ### Patch Changes
