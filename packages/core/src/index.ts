@@ -115,6 +115,7 @@ export {
   RouteUnavailableError,
   QuoteChangedError,
   QuoteExpiredError,
+  ScreeningError,
   toWhiskError,
   cleanErrorMessage,
 } from "./errors/index.js";
@@ -212,3 +213,6 @@ export type {
   InflightStorage,
   InflightStore,
 } from "./inflight/index.js";
+
+export { createMemoryCloudStorage, DEFAULT_CLOUD_URL } from "./cloud/index.js";
+export type { CloudStorage, ReportedTransfer } from "./cloud/index.js";

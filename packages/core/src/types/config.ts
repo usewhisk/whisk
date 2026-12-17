@@ -1,4 +1,5 @@
 import type { InflightStore } from "../inflight/types.js";
+import type { CloudStorage } from "../cloud/client.js";
 import type { Chain } from "./chain.js";
 import type { Token } from "./token.js";
 import type { FeePolicy, FeeBearer } from "./fee.js";
@@ -61,4 +62,20 @@ export type WhiskConfig = {
   fetch?: typeof fetch;
 
   appLabel?: string;
+
+  /**
+   * The Whisk Cloud app ID. With one, each quote is screened and each burn is
+   * reported to Whisk Cloud. Neither ever blocks a payment when Whisk Cloud is
+   * unreachable, unless the app is set to fail closed.
+   */
+  appId?: string;
+
+  /** Defaults to Whisk Cloud's public API. */
+  cloudUrl?: string;
+
+  /**
+   * Where the last verified Whisk Cloud config is kept between page loads.
+   * Defaults to memory.
+   */
+  cloudStorage?: CloudStorage;
 };

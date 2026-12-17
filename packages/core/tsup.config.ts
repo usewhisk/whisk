@@ -1,4 +1,9 @@
+import { readFileSync } from "node:fs";
 import { defineConfig } from "tsup";
+
+const { version } = JSON.parse(readFileSync("./package.json", "utf8")) as {
+  version: string;
+};
 
 export default defineConfig({
   entry: {
@@ -15,4 +20,5 @@ export default defineConfig({
   treeshake: true,
   minify: false,
   target: "es2022",
+  define: { __WHISK_CORE_VERSION__: JSON.stringify(version) },
 });

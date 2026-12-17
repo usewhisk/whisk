@@ -78,6 +78,33 @@ function renderSend() {
 }
 
 describe("Resume list", () => {
+  it("links a reported transfer to its recovery page", async () => {
+    const engine = fakeEngine();
+    const url =
+      "https://dashboard.usewhisk.xyz/r/trf_01JABCDEFGHJKMNPQRSTVWXYZ0";
+    engine.inflight.mockResolvedValue([
+      {
+        ...BURNED,
+        cloud: {
+          transferId: "trf_01JABCDEFGHJKMNPQRSTVWXYZ0",
+          recoveryUrl: url,
+        },
+      },
+    ]);
+    render(
+      <WithWhisk
+        engine={engine}
+        config={{ chains: ["Base", "Arc"], wallets: [] }}
+      >
+        <WhiskSend />
+      </WithWhisk>,
+    );
+    const link = await screen.findByRole("link", {
+      name: "Track this transfer",
+    });
+    expect(link.getAttribute("href")).toBe(url);
+  });
+
   it("lists a transfer still in flight and resumes it with the destination wallet", async () => {
     const engine = renderSend();
     engine.resume.mockResolvedValue({

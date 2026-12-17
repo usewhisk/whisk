@@ -54,6 +54,13 @@ export type WhiskClientConfig = {
    * `localStorage`, so a reload can resume them.
    */
   inflightStore?: InflightStore;
+  /**
+   * The Whisk Cloud app ID. With one, each quote is screened and each burn is
+   * reported, and the widget links to the transfer's recovery page.
+   */
+  appId?: string;
+  /** Defaults to Whisk Cloud's public API. */
+  cloudUrl?: string;
 };
 
 export type CreateWhiskConfigOptions = WhiskClientConfig;

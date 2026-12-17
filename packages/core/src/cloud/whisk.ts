@@ -1,5 +1,6 @@
 import type { WhiskEngine } from "../engine/types.js";
 import type { Chain } from "../types/chain.js";
+import { assertSourceMatchesApp, type AppEnvironment } from "./network.js";
 import {
   assertScreened,
   type CloudApi,
@@ -21,6 +22,10 @@ export interface WhiskCloudDeps {
   api: CloudApi;
   /** Read at each quote, as a refreshed session can change it. */
   failClosed: () => boolean;
+  /** The app ID's environment once a handshake verified it. */
+  environment?: () => AppEnvironment | undefined;
+  /** Each report Whisk Cloud answered. */
+  onReported?: (input: ReportInput, reported: ReportedTransfer) => void;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,10 +47,15 @@ export function withWhiskCloud(
   const keyOf = (chain: string, hash: string) =>
     `${chain}:${hash.toLowerCase()}`;
 
-  const report = (input: ReportInput) => {
+  const report = (
+    input: ReportInput,
+    onReported?: (reported: ReportedTransfer) => void,
+  ) => {
     const running = deps.api.report(input).then((reported) => {
       if (reported) {
         transfers.set(keyOf(input.sourceChain, input.burnTxHash), reported);
+        deps.onReported?.(input, reported);
+        onReported?.(reported);
       }
     });
     const tracked = running.finally(() => pending.delete(tracked));
@@ -84,6 +94,8 @@ export function withWhiskCloud(
         }),
       ]);
       assertScreened(outcome, deps.failClosed());
+      const environment = deps.environment?.();
+      if (environment) assertSourceMatchesApp(params.sourceChain, environment);
       return quote;
     },
 
@@ -97,11 +109,14 @@ export function withWhiskCloud(
           listeners?.onBurnSubmitted?.(hash);
           if (burnTxHash === hash) return;
           burnTxHash = hash;
-          report({
-            sourceChain: route.sourceChain,
-            burnTxHash: hash,
-            clientTransferId: params.quote.id,
-          });
+          report(
+            {
+              sourceChain: route.sourceChain,
+              burnTxHash: hash,
+              clientTransferId: params.quote.id,
+            },
+            listeners?.onReported,
+          );
         },
       });
       if (burnTxHash && result.kind === "success" && result.finalTxHash) {

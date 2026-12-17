@@ -366,6 +366,40 @@ describe("createStorageInflightStore", () => {
     expect(await store.list()).toEqual([]);
     expect(map.has("unrelated")).toBe(true);
   });
+
+  it("reads back the Whisk Cloud link, and drops a record whose link is not a web URL", async () => {
+    const { map, storage } = memoryStorage();
+    const store = createStorageInflightStore(storage);
+    const record: InflightRecord = {
+      version: 2,
+      id: "q2",
+      network: "mainnet",
+      sourceChain: "Base",
+      destinationChain: "Arbitrum",
+      mint: "forwarder",
+      speed: "fast",
+      amountBurned: "5000000",
+      recipient: RECIPIENT,
+      step: "burned",
+      cloud: {
+        transferId: "trf_01JABCDEFGHJKMNPQRSTVWXYZ0",
+        recoveryUrl:
+          "https://dashboard.usewhisk.xyz/r/trf_01JABCDEFGHJKMNPQRSTVWXYZ0",
+      },
+      createdAt: 1,
+      updatedAt: 2,
+    };
+    await store.put(record);
+    expect(await store.list()).toEqual([record]);
+    map.set(
+      "whisk:inflight:q2",
+      JSON.stringify({
+        ...record,
+        cloud: { transferId: "x", recoveryUrl: "javascript:alert(1)" },
+      }),
+    );
+    expect(await store.list()).toEqual([]);
+  });
 });
 
 describe("engine.dismiss", () => {

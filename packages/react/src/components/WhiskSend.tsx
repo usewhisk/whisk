@@ -36,6 +36,7 @@ import { ChainPicker } from "./ui/ChainPicker.js";
 import { ConnectModal } from "./ui/ConnectModal.js";
 import { FieldBox } from "./ui/FieldBox.js";
 import { PoweredByWhisk } from "./ui/PoweredByWhisk.js";
+import { RecoveryLink } from "./ui/RecoveryLink.js";
 import { ResumeList } from "./ResumeList.js";
 import { useWhiskContext } from "../hooks/useWhiskContext.js";
 import { useWhiskEngine } from "../hooks/useWhiskEngine.js";
@@ -198,6 +199,7 @@ export function WhiskSend({
   const [filling, setFilling] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<SendSuccess | SendFailure | null>(null);
+  const [recoveryUrl, setRecoveryUrl] = useState<string | null>(null);
 
   const destinationForTab = tab === "send" ? sourceChain : destinationChain;
   const sourceEcosystem = useMemo(
@@ -452,6 +454,7 @@ export function WhiskSend({
   useEffect(() => {
     setResult(null);
     setSendError(null);
+    setRecoveryUrl(null);
   }, [tab, sourceChain, destinationChain, recipient, amount]);
 
   async function handleSubmit() {
@@ -460,12 +463,16 @@ export function WhiskSend({
     setResult(null);
     setFeeRise(null);
     setSendError(null);
+    setRecoveryUrl(null);
     try {
-      const r = await engine.send({
-        adapter,
-        ...(destinationAdapter && { destinationAdapter }),
-        quote,
-      });
+      const r = await engine.send(
+        {
+          adapter,
+          ...(destinationAdapter && { destinationAdapter }),
+          quote,
+        },
+        { onReported: (transfer) => setRecoveryUrl(transfer.recoveryUrl) },
+      );
       setResult(r);
       if (r.kind === "success") onSuccess?.(r);
       else onFailure?.(r);
@@ -642,6 +649,7 @@ export function WhiskSend({
       ) : null}
 
       {result ? <ResultPanel result={result} /> : null}
+      {recoveryUrl ? <RecoveryLink url={recoveryUrl} /> : null}
       {sendError ? (
         <div
           className="whisk-banner whisk-banner--error"
